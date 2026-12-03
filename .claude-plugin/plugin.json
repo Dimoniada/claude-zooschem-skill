@@ -1,0 +1,18 @@
+{
+  "name": "zooschem",
+  "version": "0.1.1",
+  "description": "Zoomable maps of a codebase. /zooschem:get makes or updates one from the code, docs and diagrams and serves it; /zooschem:set makes the code match its edits; /zooschem:list and /zooschem:stop list and stop the running map servers.",
+  "author": {
+    "name": "Dimoniada"
+  },
+  "homepage": "https://github.com/Dimoniada/claude-zooschem-skill",
+  "repository": "https://github.com/Dimoniada/claude-zooschem-skill",
+  "license": "MIT",
+  "keywords": [
+    "architecture",
+    "c4",
+    "uml",
+    "diagram",
+    "map"
+  ]
+}

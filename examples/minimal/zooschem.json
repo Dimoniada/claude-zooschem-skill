@@ -1,0 +1,7 @@
+{
+  "id": "library-map",
+  "title": "Library map",
+  "accent": "Library",
+  "subtitle": "A tiny ZooSchem example: a lending library from context to methods",
+  "reveal": 14
+}

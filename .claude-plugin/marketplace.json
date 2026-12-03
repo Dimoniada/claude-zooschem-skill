@@ -1,0 +1,12 @@
+{
+  "name": "zooschem",
+  "owner": { "name": "Dimoniada" },
+  "plugins": [
+    {
+      "name": "zooschem",
+      "source": "./",
+      "description": "Zoomable maps of a codebase, from context to methods and block schemas.",
+      "category": "development"
+    }
+  ]
+}
