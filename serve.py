@@ -1,15 +1,3 @@
-# ZooSchem local server.
-#   python3 serve.py [<map dir>] [--port 8770]   serve a map (map dir default: docs/architecture-map/ in the current project)
-#   python3 serve.py --list [<map dir>]          list the running map servers; "*" marks the one for this map
-#   python3 serve.py --stop [<url>] [<map dir>]  stop the server at <url>, or the one for this map
-# Serves the map at http://127.0.0.1:<port>/, built fresh on every load, and keeps its edits and answers in
-# <map dir>/edits.json instead of the browser, where /zooschem:get and /zooschem:set can read them and git can
-# keep them. Only this machine can connect, and only the page itself may write: a write must come from the
-# page's own address with the X-ZooSchem header, which other websites can't send without the server's consent.
-# The same header guards stopping a server, so a web page can't shut one down.
-# Starting a server for a map that is already served stops the earlier one and takes its port; a port held by
-# anything else moves the new server to the next free one. Its first line is the address: "Serving at <url>".
-# Map servers live on ports 8770-8789 (the first port and PORT_TRIES), which is where --list and --stop look.
 import argparse
 import errno
 import http.server
@@ -107,7 +95,7 @@ def make_handler(map_dir, port, info):
             if path in ("/", "/index.html", "/preview.html"):
                 try:
                     _, page, _ = build.render(map_dir)
-                except Exception as e:  # show a broken model in the page, not as a dropped connection
+                except Exception as e:
                     return self.send(500, ("<pre>Build failed: %s</pre>" % e).encode(), "text/html")
                 return self.send(200, build.document(page).encode(), "text/html")
             if path == "/edits.json":
@@ -169,9 +157,9 @@ def stop_servers(url, current):
         parts = urllib.parse.urlsplit(url if "://" in url else "http://" + url)
         try:
             port = parts.port if parts.hostname in ("127.0.0.1", "localhost") else None
-        except ValueError:  # a port that isn't a number, "127.0.0.1:abc"
+        except ValueError:
             port = None
-        state, info = probe(port) if port else ("other", None)  # any port: a server started with --port elsewhere too
+        state, info = probe(port) if port else ("other", None)
         targets = [info] if state == "map" else []
         if not targets:
             sys.exit(f"{url} is not a running map server (give its address, http://127.0.0.1:<port>/). {now}")
@@ -199,12 +187,12 @@ def main():
     edits = os.path.join(map_dir, "edits.json")
     with open(os.path.join(map_dir, "zooschem.json"), encoding="utf-8") as f:
         title = json.load(f).get("title") or os.path.basename(map_dir)
-    _, _, summary = build.render(map_dir)  # before any port is taken: a map that doesn't build gets no address
+    _, _, summary = build.render(map_dir)
     server, port, replaced = None, opts.port, False
     for port in range(opts.port, opts.port + PORT_TRIES):
         state, info = probe(port)
         if state == "map" and same_folder(info["map"], map_dir):
-            replaced = stop(info)  # an earlier server for this map: stop it and take its port
+            replaced = stop(info)
             state = "free" if replaced else state
         if state != "free":
             continue

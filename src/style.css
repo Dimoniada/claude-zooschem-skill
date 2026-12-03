@@ -121,7 +121,6 @@ kbd {
   height: 100dvh;
 }
 
-/* header */
 header {
   grid-area: head;
   display: flex;
@@ -215,9 +214,7 @@ header {
 }
 .tool:enabled:hover, .lens button:hover { color: var(--ink); }
 
-/* bookmarks: the header menu, the badge number, the card's 1–9 row and the short note over the map */
 .marks { position: relative; flex-shrink: 0; }
-/* The bookmarks, questions and changes buttons lay out in one row: icon or badge, count, ▾ */
 #marks-btn, #asks-btn, #changes-btn { display: inline-flex; align-items: center; gap: 4px; padding-inline: 9px; }
 #marks-btn svg { width: 14px; height: 14px; }
 #marks-btn span, #asks-btn span:last-child, #changes-btn span:last-child { font-size: 10px; color: var(--muted); }
@@ -234,7 +231,6 @@ header {
   color: var(--mark-ink);
   font: 600 12px "IBM Plex Mono", monospace;
 }
-/* Bookmarks have the header button's ribbon shape, a flag with a notch at the bottom, not a circle */
 .mark-n.mark, .panel .mark-chips button {
   border-radius: 2px 2px 0 0;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
@@ -244,7 +240,6 @@ header {
 .results .mark-del { display: block; width: auto; flex-shrink: 0; padding: 6px 10px; color: var(--faint); font-size: 16px; line-height: 1; }
 .results .mark-del:hover { color: var(--accent); }
 .results .mark-add { display: block; color: var(--s-ref); font-weight: 500; }
-/* open questions: the header button and menu use the bookmark styles; amber is open, red a conflict, grey answered */
 #asks-btn .ask-dot { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--ask); color: var(--ask-ink); font: 600 10px "IBM Plex Mono", monospace; }
 #asks-btn b, #changes-btn b { font: 600 12px "IBM Plex Mono", monospace; }
 #changes-btn .change-dot { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--change); color: var(--change-ink); font: 600 10px "IBM Plex Mono", monospace; }
@@ -267,7 +262,6 @@ header {
 .panel .from a { color: var(--s-ref); }
 .marks-menu .none { font-size: 12.5px; }
 .panel .mark-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 12px; }
-/* The ribbon shape clips a border, so the chips show their state by fill: grey free, darker used elsewhere, green here */
 .panel .mark-chips button {
   width: 20px; height: 26px;
   border: 0;
@@ -279,7 +273,6 @@ header {
 .panel .mark-chips button.used { color: var(--ink); background: color-mix(in srgb, var(--ink) 22%, var(--line)); }
 .panel .mark-chips button:hover { background: color-mix(in srgb, var(--mark) 45%, var(--line)); color: var(--ink); }
 .panel .mark-chips button[aria-pressed="true"] { background: var(--mark); color: var(--mark-ink); }
-/* The ribbon's clip cuts off the page's outside focus outline, so keyboard focus shows as a ring inside it */
 .panel .mark-chips button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ink); }
 .note {
   position: absolute;
@@ -298,7 +291,6 @@ header {
   pointer-events: none;
 }
 
-/* ruler */
 .ruler {
   grid-area: ruler;
   position: relative;
@@ -354,7 +346,6 @@ header {
 }
 .tick .lv { font: 600 12px "IBM Plex Mono", monospace; }
 .tick .nm { grid-column: 2; font-size: 10.5px; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
-/* The ruler's right edge: drag it to change the ruler's width */
 .ruler-grip { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: col-resize; touch-action: none; }
 .ruler-grip:hover, body.resizing-ruler .ruler-grip { background: linear-gradient(to right, transparent 3px, var(--accent) 3px 5px, transparent 5px); }
 body.resizing-ruler, body.resizing-ruler * { cursor: col-resize !important; user-select: none; }
@@ -388,7 +379,6 @@ body:not(.editing) .ruler-grip { display: none; }
   color: var(--ink);
 }
 
-/* stage */
 .stage { grid-area: stage; position: relative; overflow: hidden; touch-action: none; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .crumbs {
@@ -435,7 +425,7 @@ body:not(.editing) .ruler-grip { display: none; }
   background: color-mix(in srgb, var(--panel) 92%, transparent);
   box-shadow: var(--shadow);
   cursor: pointer;
-  touch-action: none; /* a drag on the minimap pans the map, not the page */
+  touch-action: none;
 }
 .status {
   position: absolute;
@@ -462,7 +452,6 @@ body:not(.editing) .ruler-grip { display: none; }
   font-size: 13px;
 }
 .help h2 { margin: 0 0 8px; font: 600 18px "IBM Plex Sans Condensed", sans-serif; }
-/* Small capital labels: section headings, field names and the Add row's "Add to …" */
 .help h3, .panel .eyebrow, .panel .field > span, .edit-bar .ed-where {
   font-size: 10.5px;
   font-weight: 600;
@@ -478,7 +467,6 @@ body:not(.editing) .ruler-grip { display: none; }
 .legend { display: grid; grid-template-columns: 26px 1fr; gap: 6px 10px; margin: 12px 0 0; align-items: center; }
 .legend svg { width: 26px; height: 12px; }
 
-/* details card: over the map, only while something is selected */
 .panel {
   position: absolute;
   top: 12px; right: 12px;
@@ -491,7 +479,6 @@ body:not(.editing) .ruler-grip { display: none; }
   border-radius: 10px;
   background: var(--panel);
   box-shadow: var(--shadow);
-  /* Long unbroken text (paths, call chains like a().b().c(), ids) wraps instead of running past the card's edge */
   overflow-wrap: anywhere;
 }
 body:not(.has-selection) .panel { display: none; }
@@ -501,7 +488,6 @@ body.has-selection .crumbs { right: 364px; }
 .panel p { margin: 0 0 12px; }
 .panel .eyebrow { margin: 16px 0 6px; }
 .panel .eyebrow:first-child { margin-top: 0; }
-/* The Map settings card's top bar: grab it to move the card */
 .panel .drag-bar {
   margin: -16px -16px 12px;
   padding: 9px 16px;
@@ -517,7 +503,6 @@ body.has-selection .crumbs { right: 364px; }
 }
 .panel .drag-bar::before { content: "⠿"; margin-right: 8px; letter-spacing: 0; }
 .panel .hint + .field { margin-top: 12px; }
-/* The Map settings card sits above everything else while it is open, the edit bar and help card included */
 .panel.settings { z-index: 30; }
 body.dragging-panel, body.dragging-panel * { cursor: grabbing !important; user-select: none; }
 .panel .sub { color: var(--muted); font-size: 12.5px; }
@@ -540,7 +525,6 @@ body.dragging-panel, body.dragging-panel * { cursor: grabbing !important; user-s
   text-underline-offset: 3px;
 }
 .panel .list li button:hover, .panel .path button:hover, .panel .link:hover { text-decoration-color: var(--accent); }
-/* A link-like button in the card, such as "Default colors" or "Add a call" */
 .panel .link { padding: 0; color: var(--s-ref); font-size: 12.5px; text-decoration-color: currentColor; text-underline-offset: 2px; }
 .panel .list li { padding: 1px 0; }
 .panel .list li.plain { color: var(--muted); padding: 3px 0; }
@@ -577,7 +561,6 @@ body.dragging-panel, body.dragging-panel * { cursor: grabbing !important; user-s
 }
 .tool.primary, .panel .actions .primary, .edit-bar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
-/* edit mode: the bar on top of the map, and the card's form */
 .tool:disabled { opacity: .5; cursor: default; }
 .edit-bar {
   position: absolute;
@@ -671,7 +654,6 @@ body.editing .stage::after {
 .panel .field select { padding: 5px 6px; font-size: 13px; }
 .panel .hint { margin: 0; font-size: 12.5px; color: var(--muted); }
 
-/* narrow screens: the details card sits at the bottom of the map */
 @media (max-width: 860px) {
   .app { grid-template-columns: 64px minmax(0, 1fr); }
   .panel { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 45%; }

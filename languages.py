@@ -1,11 +1,3 @@
-# ZooSchem source scanner: finds the types and functions in source files, with their lines, so map boxes can
-# link to code. Used by build.py and by the skill's outline script. Pattern-based, not a compiler: it strips
-# comments and strings, tracks which type each line is inside, and records declarations.
-#
-# Keys: "Type.member" for members (nested types join with dots: "Outer.Inner.member"), the bare name for free
-# functions and types. Namespaces and packages are left out. A key found in more than one file is kept as
-# "relative/path:key" in each, unless exactly one of those files defines it (a C++ method body in a .cpp, its
-# declaration in a header): then that definition keeps the plain key.
 import fnmatch
 import os
 import re
@@ -19,12 +11,9 @@ LANGUAGES = {
 SKIP_DIRS = {"node_modules", "build", "dist", "out", "target", "vendor", "Pods", "DerivedData", "venv",
              "__pycache__", "coverage"}
 
-# Words that can stand where a declared name would, but start a statement. Only words that never name a
-# method in any of the languages (delete, select and match do, in Java and C#).
 KEYWORDS = {"if", "for", "while", "switch", "catch", "return", "new", "throw", "else", "case", "do", "try",
             "sizeof", "typeof", "await", "yield", "assert", "synchronized", "using", "lock", "foreach", "when",
             "elif", "super", "this", "base"}
-# Words that can stand before "(" without naming a function: C types in function-pointer fields and casts.
 NOT_NAMES = KEYWORDS | {"int", "char", "void", "double", "float", "long", "short", "unsigned", "signed", "bool",
                         "auto", "struct", "enum", "union", "const", "static", "inline", "decltype", "alignof",
                         "static_assert", "noexcept"}
@@ -35,8 +24,6 @@ MODS = (r"(?:(?:public|private|protected|internal|fileprivate|open|static|final|
         r"external|data|enum|inner|annotation|value|indirect|non-sealed|new)\s+)*")
 ATTRS = r"(?:@[\w.]+(?:\([^)]*\))?\s+)*"
 
-# What opens a type scope. Group "name"; "ns" marks a namespace, which scopes braces but not keys; "ext" (a
-# Swift extension, a Rust impl) scopes methods under a type declared elsewhere.
 TYPE = {
     "swift": re.compile(r"^\s*" + ATTRS + MODS + r"(?:(?P<ext>extension)|class|struct|enum|protocol|actor)\s+(?!func\b|var\b|let\b)(?P<name>[A-Za-z_][\w.]*)"),
     "kotlin": re.compile(r"^\s*" + ATTRS + MODS + r"(?:class|interface|object)\s+(?P<name>\w+)"),
@@ -47,12 +34,10 @@ TYPE = {
     "cpp": re.compile(r"^\s*(?:template\s*<[^>]*>\s*)?(?:typedef\s+)?(?:(?P<ns>namespace)|class|struct|union)\s+(?:\w+\s+)*?(?P<name>\w+)\s*(?:final\s*)?(?::[^;{]*)?\{?\s*$"),
     "c": re.compile(r"^\s*(?:typedef\s+)?(?:struct|union|enum)\s+(?P<name>\w+)\s*\{"),
 }
-# Types recorded as symbols without opening a scope that holds methods.
 PLAIN_TYPE = {
     "go": re.compile(r"^type\s+(?P<name>\w+)\s+(?:struct|interface)\b"),
     "rust": re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum)\s+(?P<name>\w+)"),
 }
-# Functions introduced by a keyword: safe at any depth.
 KEYWORD_FUNC = {
     "swift": re.compile(r"^\s*" + ATTRS + MODS + r"(?:class\s+|static\s+)?(?:func\s+(?P<name>[A-Za-z_]\w*|[^\s(<]+)|(?P<init>init|deinit)\b)"),
     "kotlin": re.compile(r"^\s*" + ATTRS + MODS + r"fun\s+(?:<[^>]*>\s*)?(?:(?P<owner>[\w.]+)\.)?(?P<name>\w+)\s*\("),
@@ -61,8 +46,6 @@ KEYWORD_FUNC = {
     "go": re.compile(r"^func\s+(?:\(\s*\w*\s*\*?\s*(?P<owner>\w+)(?:\[[^\]]*\])?\s*\)\s*)?(?P<name>\w+)\s*[\[(]"),
     "rust": re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:(?:const|async|unsafe|extern(?:\s+\"[^\"]*\")?)\s+)*fn\s+(?P<name>\w+)"),
 }
-# Functions without a keyword: only directly in a type's body (or at file level for C and C++), so calls inside
-# function bodies are never taken for declarations.
 MEMBER_FUNC = {
     "java": re.compile(r"^\s*" + ATTRS + MODS + r"(?:<[^>]+>\s+)?(?:(?P<type>[\w$.\[\]<>,?]+(?:<[^()]*>)?(?:\[\])*)\s+)?(?P<name>[A-Za-z_$][\w$]*)\s*\("),
     "csharp": re.compile(r"^\s*(?:\[[^\]]*\]\s*)*" + MODS + r"(?:(?P<type>[\w.\[\]<>,?]+(?:<[^()]*>)?)\s+)?(?P<name>[A-Za-z_]\w*)\s*(?:<[^>()]*>)?\s*\("),
@@ -71,7 +54,6 @@ MEMBER_FUNC = {
     "cpp": re.compile(r"^\s*(?:template\s*<[^>]*>\s*)?(?:(?:virtual|static|inline|explicit|constexpr|friend|extern)\s+)*"
                       r"(?P<type>[\w:<>,\*&\s~]*?[\s\*&])?(?:(?P<owner>[\w:]+)::)?(?P<name>~?[A-Za-z_]\w*)\s*\("),
 }
-# Old C style: the return type on its own line, the name at the start of the next.
 BARE_TYPE = re.compile(r"[A-Za-z_][\w\s\*]*")
 C_SPLIT = re.compile(r"^(?P<name>[A-Za-z_]\w*)\s*\(")
 LUA_FUNC = re.compile(r"^\s*(?:local\s+)?function\s+(?P<name>[\w.:]+)\s*\(|^\s*(?:local\s+)?(?P<assigned>[\w.]+)\s*=\s*function\s*\(")

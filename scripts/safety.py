@@ -1,13 +1,3 @@
-# ZooSchem safety net for /zooschem:set: backups, a patch and undo, with or without git.
-#   python3 safety.py begin <map dir> [--dry-run] <file> ...   back up the files the change will touch
-#   python3 safety.py add <map dir> <file> ...                  back up more files into the open change
-#   python3 safety.py finish <map dir>                          write change.patch; on a dry run, put every file back
-#   python3 safety.py undo <map dir> [<name>] [--force]         put the files back as they were before the change
-#   python3 safety.py list <map dir>
-# A change's backups live in <map>/.zooschem/backups/<date-time>/: the files as they were, manifest.json and
-# change.patch. The map's own files (zooschem.json, the model files, edits.json) are always backed up too, since
-# /zooschem:set folds the change into them. A file that didn't exist is deleted again by undo. Undo refuses to
-# overwrite a file that changed after finish, unless --force.
 import argparse
 import datetime
 import difflib

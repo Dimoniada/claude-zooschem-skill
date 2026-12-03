@@ -1,11 +1,6 @@
-// ZooSchem saved edits: what they may hold, and how two saves of them merge. Saved edits come from the shared
-// store, so other people's saves too, and are checked field by field before the viewer uses them. Kept apart
-// from the viewer so tests/edits.html can check them on their own.
 window.ZooSchemEdits = (function () {
   "use strict";
 
-  // Map settings that are numbers: [lowest, highest, step]. The ruler is 0 (automatic) or a width in RULER;
-  // mouse buttons go by their usual numbers (3 middle, 4 and 5 the side buttons, 0 none).
   var SETTINGS = { reveal: [8, 30, 1], grab: [6, 40, 1], flight: [0, 6, 0.2] };
   var RULER = [56, 320], MOUSE = [0, 3, 4, 5], HEX = /^#[0-9a-f]{6}$/i;
 
@@ -13,7 +8,6 @@ window.ZooSchemEdits = (function () {
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function str(v, max) { return typeof v === "string" ? v.slice(0, max) : undefined; }
   function obj(v) { return !!v && typeof v === "object"; }
-  // A number setting kept to its range and step (rounded on the step so 1.2 stays 1.2, not 1.2000000000000002).
   function number(k, v) { var r = SETTINGS[k]; return clamp(+(Math.round(v / r[2]) * r[2]).toFixed(3), r[0], r[1]); }
 
   function empty() {
@@ -21,8 +15,6 @@ window.ZooSchemEdits = (function () {
              nodes: {}, edges: {}, removed: {}, props: {}, seq: {}, answers: {}, changes: {} };
   }
 
-  // rules: isNode(id) for the model's elements, kinds and edgeKinds (the kinds that may be added), code (the
-  // source links by name) and noteSide (how far an arrow's note may move aside).
   function clean(d, rules) {
     var e = empty();
     if (!obj(d)) return e;
@@ -79,7 +71,6 @@ window.ZooSchemEdits = (function () {
       if (Object.keys(c).length) e.text[id] = c;
     });
     each(d.answers, function (id, v) { if (known(id) && typeof v === "string" && v.trim()) e.answers[id] = v.slice(0, 2000); });
-    // A box's "Change for code" note: what /zooschem:set should change in the code there.
     each(d.changes, function (id, v) { if (known(id) && typeof v === "string" && v.trim()) e.changes[id] = v.slice(0, 2000); });
     var s = obj(d.settings) ? d.settings : {};
     ["title", "accent", "subtitle"].forEach(function (k) { if (typeof s[k] === "string") e.settings[k] = s[k].slice(0, 200); });
@@ -89,10 +80,6 @@ window.ZooSchemEdits = (function () {
     return e;
   }
 
-  // Three edit sets merged: the changes from base to mine, put on top of latest. Something mine left as it was
-  // in base comes from latest; something mine changed or removed is mine. A box's place and size, an arrow's
-  // note place, an added element or arrow and a step's lifelines change as a whole; colors, kinds, titles and
-  // other properties merge one by one.
   var WHOLE = { boxes: 3, labels: 3, nodes: 2, edges: 2, seq: 2 };
   function plain(v) { return obj(v) && !Array.isArray(v); }
   function canon(v) {
@@ -104,7 +91,6 @@ window.ZooSchemEdits = (function () {
     path = path || [];
     if (canon(base) === canon(mine)) return latest;
     if (WHOLE[path[0]] === path.length || !plain(mine) || !plain(latest)) return mine;
-    // Added on both sides since Edit (no base): still merged one by one, so neither side's other properties are lost.
     if (!plain(base)) base = {};
     var out = {};
     Object.keys(Object.assign({}, base, mine, latest)).forEach(function (k) {

@@ -1,9 +1,3 @@
-# ZooSchem absorb: python3 absorb.py <map dir> (<id> ... | --all)
-# Once /zooschem:set has made changes in the code, folds them into the model and takes them out of edits.json, so
-# the map shows them as they now are and their ✎ badges go. The ids are those changes.py lists: a box's id for
-# its changes (added, renamed, kind, attributes, link target, lifelines, note, removed), an arrow's id or key.
-# Ids stay as they are, so an added box keeps its place, size, colors, bookmarks and answers. Places, sizes and
-# colors stay in edits.json; a removed box's edits go with it.
 import argparse
 import os
 import sys
@@ -58,7 +52,6 @@ def absorb(m, ids):
     if unknown:
         sys.exit("absorb: no change for code has the id %s (changes.py lists them)" % ", ".join(sorted(unknown)))
     first = m.files[0]
-    # Added boxes, parents before children: each becomes a model node with the same id, next to its parent.
     added = [i for i in m.added if i in wanted]
     for i in sorted(added, key=lambda i: m.path(i).count("›")):
         d, p, tx = m.added[i], e["props"].get(i) or {}, e["text"].get(i) or {}
@@ -90,7 +83,6 @@ def absorb(m, ids):
             e["props"].pop(i, None)
         done.append("added %s to %s" % (i, name))
     m.added = {k: v for k, v in m.added.items() if k not in wanted}
-    # Changes to model boxes: their new title, kind, attributes, target and lifelines go into the model.
     renamed = {}
     for i in [i for i in wanted if i in m.by_id and i not in added and e["removed"].get(i) is not True]:
         node, p, tx = m.by_id[i], e["props"].get(i) or {}, e["text"].get(i) or {}
@@ -116,13 +108,11 @@ def absorb(m, ids):
                 del node["seq"]
         e["changes"].pop(i, None)
         done.append("updated " + i)
-    # Lifelines name their boxes by title, so they follow a rename.
     if renamed:
         for data in m.data.values():
             for d in data["nodes"]:
                 if d.get("seq"):
                     d["seq"] = [rename_line(line, renamed) for line in d["seq"]]
-    # Removed boxes leave the model with everything inside them and every edge to them.
     for i in [i for i in wanted if "#" not in i and e["removed"].get(i) is True]:
         gone, grew = {i}, True
         while grew:
@@ -136,7 +126,6 @@ def absorb(m, ids):
             m.by_id.pop(g, None)
         drop_keys(m, gone)
         done.append("removed %s (%d boxes)%s" % (i, len(gone), "; these refs point at it now: " + ", ".join(refs) if refs else ""))
-    # Arrows: an added one joins the model with its id (so its bends stay); a removed one takes its model edges along.
     for k in [k for k in wanted if k in e["edges"]]:
         a = e["edges"].pop(k)
         edge = {"id": k, "from": a["from"], "to": a["to"]}

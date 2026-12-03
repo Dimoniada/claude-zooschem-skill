@@ -11,8 +11,6 @@
 <pre id="out"></pre>
 <script src="../src/edits.js"></script>
 <script>
-// Checks src/edits.js: what saved edits may hold, and how two saves merge. Open this file in a browser (no server
-// needed); the heading and the tab title say whether everything passed, and each check is listed.
 (function () {
   "use strict";
   var E = window.ZooSchemEdits, lines = [], failed = 0;
@@ -28,7 +26,6 @@
   function clean(d) { return E.clean(d, RULES); }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  // Number settings keep their range and step.
   check("animation time keeps its 0.2 s steps", clean({ settings: { flight: 1.2 } }).settings.flight, 1.2);
   check("animation time 0.4 s is not rounded to 0", clean({ settings: { flight: 0.4 } }).settings.flight, 0.4);
   check("animation time snaps to its step", clean({ settings: { flight: 1.25 } }).settings.flight, 1.2);
@@ -40,7 +37,6 @@
   check("an unknown mouse button is dropped", clean({ settings: { mouseBack: 7 } }).settings.mouseBack, undefined);
   check("a text setting is cut to 200 characters", clean({ settings: { title: new Array(301).join("x") } }).settings.title.length, 200);
 
-  // Only what the model knows, in the right shape.
   check("a box keeps only its finite numbers", clean({ boxes: { s: { app: { x: 1, y: "2", w: Infinity }, nobody: { x: 1 } } } }).boxes.s, { app: { x: 1 } });
   check("a color must be #rrggbb", clean({ props: { app: { fill: "red", stroke: "#00ff00" } } }).props, { app: { stroke: "#00ff00" } });
   check("a source link must exist", clean({ props: { app: { code: "nope" } } }).props, {});
@@ -50,12 +46,10 @@
   check("an arrow's note moves aside at most noteSide", clean({ labels: { b: { "app#e1": { t: 2, d: -99 } } } }).labels.b["app#e1"], { t: 1, d: -24 });
   check("anything but an object gives empty edits", clean("nonsense"), E.empty());
 
-  // Keys named after Object's own properties reach nothing.
   var odd = clean(JSON.parse('{"text":{"__proto__":{"title":"x"},"constructor":{"title":"y"},"app":{"title":"App"}}}'));
   check("__proto__ and constructor are dropped", Object.keys(odd.text), ["app"]);
   check("the edits keep a plain prototype", Object.getPrototypeOf(odd.text) === Object.prototype, true);
 
-  // Merging: my changes since Edit go on top of what is saved now.
   var base = clean({ boxes: { s: { app: { x: 1, y: 1 } } }, text: { app: { title: "A" } }, settings: { flight: 2 } });
   var mine = copy(base), latest = copy(base);
   mine.boxes.s["app.Tracker"] = { x: 9 }; mine.text.app.title = "Mine";

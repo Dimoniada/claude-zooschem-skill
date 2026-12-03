@@ -1,5 +1,3 @@
-# Tests for scripts/import_diagram.py on the Mermaid and PlantUML samples in tests/diagrams.
-#   python3 tests/test_import.py
 import json
 import os
 import subprocess

@@ -1,9 +1,3 @@
-# ZooSchem map check: python3 check_model.py [<map dir>] [--coverage] [--clear <id> ...]   (map dir default: docs/architecture-map/ in the current project)
-# Checks the map's model files (zooschem.json "model") against what the viewer needs, then reports what an update
-# must handle: answers typed into the map, code links whose code is gone, code files that are not on the map,
-# and edits made in the map. Exits with 1 when the model has errors (build.py would fail or draw it wrong).
-#   --coverage       list every source file that no box links to, with its names
-#   --clear <id>...  remove the answers to these boxes from edits.json, once applied to the model
 import argparse
 import collections
 import difflib

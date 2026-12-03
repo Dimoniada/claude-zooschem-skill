@@ -1,6 +1,3 @@
-# Checks languages.py on one small sample per language (tests/languages/src), each with traps: braces and fake
-# functions inside comments and strings, calls inside bodies, nested types, constructors, extensions, C++ bodies
-# outside their class. Run: python3 tests/test_languages.py
 import os
 import sys
 import unittest

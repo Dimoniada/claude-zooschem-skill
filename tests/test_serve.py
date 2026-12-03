@@ -1,6 +1,3 @@
-# Tests for serve.py: one server per map, stopping by address, the stop guard, and no address for a broken map.
-# Starts real servers on port 8785 (inside the 8770-8789 range --list and --stop look at); skipped when it's taken.
-#   python3 tests/test_serve.py
 import os
 import shutil
 import subprocess
@@ -64,7 +61,7 @@ class Serve(unittest.TestCase):
 
     def test_stop_by_address_and_the_guard_against_web_pages(self):
         proc, _ = self.start()
-        self.assertEqual(post_stop({}), 403)  # no X-ZooSchem header
+        self.assertEqual(post_stop({}), 403)
         self.assertEqual(post_stop({"X-ZooSchem": "1", "Origin": "https://example.com"}), 403)
         self.assertIsNone(proc.poll())
         code, out = run("--stop", URL)

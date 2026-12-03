@@ -1,5 +1,3 @@
-// A tiny ZooSchem model: a context holds systems, a system its containers, a container its components,
-// and a component its classes (Structure lens) and flows (Behavior lens).
 window.ZOOSCHEM_MODEL = (function () {
   "use strict";
 

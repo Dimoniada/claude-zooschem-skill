@@ -1,14 +1,3 @@
-# ZooSchem diagram import: python3 import_diagram.py <diagram file> <map folder> [--parent <id>] [--force]
-# Reads Mermaid and PlantUML diagrams (a .mmd or .puml file, or the ```mermaid and ```plantuml blocks of a Markdown
-# file) and writes them into the map as one more model file, imported-<file name>.json, listed in zooschem.json:
-#   C4 (Mermaid C4Context/C4Container/C4Component, C4-PlantUML): actors, systems, externals, containers,
-#     components and their arrows. Aliases become ids, so boxes already on the map are reused, not repeated.
-#   class diagrams: classes with attributes and methods, and their arrows; namespaces and packages: components
-#   flowcharts (Mermaid) and activity diagrams (PlantUML): a block schema
-#   state diagrams: a state machine
-#   sequence diagrams: a block schema with one step that holds the lifelines (or that step alone, into a flow)
-# --parent names the box a diagram goes into: a component for class (or a container, with namespaces), flow,
-# state and sequence diagrams. A map without boxes gets a scaffold: world, system, container, component.
 import argparse
 import json
 import os
@@ -39,8 +28,6 @@ def unquote(s):
     s = s.strip()
     return s[1:-1] if len(s) > 1 and s[0] == s[-1] == '"' else s
 
-
-# ------------------------------------------------------------------ reading diagrams
 
 def diagrams(path):
     """(language, line number of the first line, lines, the Markdown heading above it) for each diagram in a file."""
@@ -133,8 +120,6 @@ def kind_of(lang, lines):
     return "seq"
 
 
-# ------------------------------------------------------------------ the boxes being made
-
 class Model:
     def __init__(self, existing, source):
         self.existing, self.source = existing, source
@@ -209,8 +194,6 @@ def holder(m, parent, kinds, title):
     container = m.add("system.app", system, "container", "Application", 0, sub="Container")
     return m.add("system.app.main", container, "component", "Main", 0, sub="Component")
 
-
-# ------------------------------------------------------------------ C4
 
 def args_of(inner):
     out, cur, quoted = [], "", False
@@ -288,8 +271,6 @@ def c4(m, lines, parent, title):
         elif not opens:
             m.skip(n, s)
 
-
-# ------------------------------------------------------------------ class diagrams
 
 CLASS_REL = re.compile(r'^([\w.~<>]+)\s*(?:"[^"]*"\s*)?(<\|--|--\|>|<\|\.\.|\.\.\|>|\*--|--\*|o--|--o|<--|-->|<-|->|<\.\.|\.\.>|--|\.\.)'
                        r'\s*(?:"[^"]*"\s*)?([\w.~<>]+)\s*(?::\s*(.*))?$')
@@ -382,8 +363,6 @@ def classes(m, lines, parent, title):
             m.skip(n, s)
 
 
-# ------------------------------------------------------------------ flows
-
 def mechanism(m, parent, kind, title, n):
     where = holder(m, parent, ["component"], title)
     return m.add(m.unique(where + "." + slug(title)), where, kind, title, n, sub="Block schema" if kind == "flow" else "State machine")
@@ -425,7 +404,6 @@ def flowchart(m, lines, parent, title):
                     links.append((a, b, label.strip() if label else None))
     ins = {b for _, b, _ in links}
     outs = {a for a, _, _ in links}
-    # A rounded terminal shape starts the flow when nothing leads to it and ends it when nothing leaves it.
     kinds = {}
     for key in order:
         kind = shapes[key][0] or "action"
@@ -577,7 +555,6 @@ def sequence(m, lines, parent, title):
             a, b = p.group(2), p.group(3)
             if b and m.lang == "plantuml":
                 b = re.match(r'"[^"]+"|\S+', b).group(0)
-            # Mermaid: "participant A as Alice" (the alias first); PlantUML: "participant Alice as A", or a quoted name.
             if b and (m.lang == "mermaid" or b.startswith('"')):
                 names[unquote(a)] = unquote(b)
             else:
@@ -610,8 +587,6 @@ def sequence(m, lines, parent, title):
 
 PARSERS = {"c4": c4, "class": classes, "flow": None, "state": states, "seq": sequence}
 
-
-# ------------------------------------------------------------------ the map
 
 def main():
     p = argparse.ArgumentParser(description="Import Mermaid and PlantUML diagrams into a ZooSchem map.")

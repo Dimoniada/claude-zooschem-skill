@@ -1,5 +1,3 @@
-# Tests for flat models (model.json): build.load_model and scripts/check_model.py.
-#   python3 tests/test_model.py
 import json
 import os
 import subprocess

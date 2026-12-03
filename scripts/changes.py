@@ -1,8 +1,3 @@
-# ZooSchem changes for code: python3 changes.py <map dir>
-# Lists the edits made in the map that ask the code to change, the same ones the viewer marks with ✎:
-# added and removed boxes and arrows, new titles, kinds, attributes, link targets and lifelines, and "Change for
-# code" notes. Each comes with what it was, what it is now, where it sits and where its code is, so a plan can
-# be made from it. Places, sizes, colors and descriptions are edits of the map only and are not listed.
 import argparse
 import json
 import os

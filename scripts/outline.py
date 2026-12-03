@@ -1,9 +1,3 @@
-# ZooSchem outline: what a codebase holds, for making its map.
-#   python3 outline.py <code folder | map folder> [--docs <folder>]... [--folder <path>] [--limit 60]
-# Without --folder: languages, folders with their counts, which folder uses which (its code names types and
-# functions defined only in the other), entry points, build files and documents with their headings.
-# With --folder: every type and function in the files under that path, with its line, as the map's code keys.
-# A map folder (one with zooschem.json) supplies the code folder, include/exclude and the documents folder.
 import argparse
 import collections
 import json
@@ -197,7 +191,6 @@ def detail(o, files, decls):
     chosen = [r for r in files if r.startswith(prefix)]
     if not chosen:
         sys.exit("outline: no source files under " + o.folder)
-    # The keys build.py gives these lines: a name defined in several files keeps its path ("a/b.go:helper").
     code, all_files = languages.scan(o.root, o.include, o.exclude)
     key_of = {(all_files[i], line): key for key, (i, line) in code.items()}
     print("Code keys under %s, as a node's \"code\" names them: Type :line { member:line, … }" % (prefix or "."))

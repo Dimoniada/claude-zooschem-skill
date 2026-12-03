@@ -1,12 +1,8 @@
-// ZooSchem: a zoomable map viewer and editor. Lays every container out with ELK, then draws only what is on
-// screen and large enough, revealing a box's contents as it grows (semantic zoom). Screen positions are computed
-// in doubles every frame, so deep zoom stays sharp.
 (function () {
   "use strict";
 
   var CONFIG = window.ZOOSCHEM_CONFIG || {};
   var MODEL = window.ZOOSCHEM_MODEL;
-  // Source links: a key maps to a line of the one source file, or to [index into FILES, line] for a folder.
   var CODE = window.ZOOSCHEM_CODE || {};
   var FILES = window.ZOOSCHEM_FILES || [];
   var ANCHORS = window.ZOOSCHEM_ANCHORS || {};
@@ -15,8 +11,6 @@
   var SRC_NAME = SRC.name || "source";
   var CODE_URL = SRC.url || "";
   var STORE_ID = CONFIG.id || "zooschem";
-  // Shortcuts are written the Mac way. Elsewhere they read Ctrl, Alt and Shift (⌘ is Ctrl there), the browser's
-  // Back and Forward are Alt+← and Alt+→, and redo is Ctrl+Y. The keys themselves work the same on both.
   var MAC = /mac|iphone|ipad|ipod/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");
   var PC_KEYS = { "⌘[": "Alt+←", "⌘]": "Alt+→", "⇧⌘Z": "Ctrl+Y", "⌫": "Backspace" };
   function keyLabel(s) {
@@ -30,8 +24,6 @@
     if (el.tagName === "KBD") el.textContent = keyLabel(el.textContent);
     if (el.title) el.title = keyLabel(el.title);
   });
-  // Map settings: defaults from zooschem.json, overridden by what is saved with the map's edits. Their ranges
-  // and steps are in src/edits.js. Moves take up to `flight` seconds (0: at once); shorter ones take less.
   var EDITS = window.ZooSchemEdits, RANGE = EDITS.SETTINGS, RULER_MIN = EDITS.RULER[0], RULER_MAX = EDITS.RULER[1], FLIGHT = 2.4;
   var UNIT = { reveal: " px", grab: " px", flight: " s" };
   var BUTTON_INDEX = { 3: 1, 4: 3, 5: 4 };
@@ -65,9 +57,6 @@
   var BOXW = { actor: 220, external: 230, system: 300, container: 340, component: 240, "class": 270, method: 250, flow: 280, machine: 280 };
   var S = { pad: 12, title: 16, sub: 10.5, body: 12.5, mono: 12, lh: 1.32 };
   var REV0 = 220, REV1 = 360, TXT0 = 14, TXT1 = 22;
-  // Each level's zoom is at least this many times the one above it. Without it, a box that nearly fills its parent
-  // (a system with one big container) gives two levels the same zoom: their ruler ticks overlap and levelGate has no
-  // range to fade in. 2.25 = 1.5², so levelGate's fade (1.05× to 1.5× the tick) always fits before the next tick.
   var LEVEL_STEP = 2.25;
 
   var FT = '"IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif';
@@ -83,11 +72,7 @@
   }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function smooth(a, b, v) { var t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
-  // A box opens into its next level only once it is wide enough AND its own text has grown to a readable
-  // TXT0 px, so the user reads that text before it fades; the fade ends at TXT1 px.
   function reveal(innerPx, textPx) { return Math.min(smooth(REV0, REV1, innerPx), smooth(TXT0, TXT1, textPx)); }
-  // At a level's own zoom (its tick on the ruler) only that level shows: a box of depth d stays closed there and
-  // opens once the zoom passes 1.05× that tick, fully by 1.5× (or halfway to the next level, if that is sooner).
   function levelGate(n) {
     var ks = levelK[lens], d = n.depth;
     if (!ks || d < 1 || d >= ks.length) return 1;
@@ -95,10 +80,6 @@
     return hi > lo ? smooth(Math.log(lo), Math.log(hi), Math.log(t.k)) : 1;
   }
 
-  // ------------------------------------------------------------------ model
-
-  // Every element by id. Each knows its parent, its depth, the one lens it shows in (only, when it is not in both)
-  // and what it was before any edits (_orig).
   var byId = {};
   function adopt(n, parent, inFlows) {
     n.parent = parent; n.depth = parent ? parent.depth + 1 : 0; n.L = {};
@@ -114,7 +95,6 @@
   })(MODEL, null, false);
   function allNodes() { return Object.keys(byId).map(function (id) { return byId[id]; }); }
 
-  // Who uses what: classes, boxes and methods named in lifelines; mechanisms reached through ref links (see rebuildIndex).
   var usedIn = {}, reachedFrom = {};
   function addTo(map, id, n) { if (id && (map[id] = map[id] || []).indexOf(n) < 0) map[id].push(n); }
   function isMechanism(n) { return n.kind === "flow" || n.kind === "machine"; }
@@ -139,14 +119,12 @@
   }
   function codeLine(n) { return codeAt(n.code); }
   function codeText(at) { return at.path ? at.path + ":" + at.line : SRC_NAME + " · line " + at.line; }
-  // The source's url either names its parts ({path}, {line}) or takes a #fragment: a section name, else L<line>.
   function codeHref(at) {
     if (!CODE_URL) return "";
     if (/\{(path|line)\}/.test(CODE_URL)) return CODE_URL.replace(/\{path\}/g, encodeURI(at.path)).replace(/\{line\}/g, at.line);
     return CODE_URL + "#" + (ANCHORS[at.line] || "L" + at.line);
   }
 
-  // What can be added inside each kind of box (a component holds classes in Structure, mechanisms in Behavior).
   var PALETTE = {
     world: [["actor", "Actor"], ["system", "Internal system"], ["external", "External system"]],
     system: [["container", "Container"]],
@@ -157,7 +135,6 @@
     flow: [["start", "Start"], ["action", "Step"], ["decision", "Decision"], ["end", "End"], ["ref", "Link"]],
     machine: [["init", "Initial state"], ["state", "State"], ["end", "Final state"]]
   };
-  // The Add row can offer fewer buttons than there are kinds: the context adds a Block, whose kind is picked in its card.
   var ADD_AS = { world: [["actor", "Block"]] };
   var ADD_LABEL = {};
   Object.keys(PALETTE).forEach(function (k) { PALETTE[k].forEach(function (e) { ADD_LABEL[e[0]] = ADD_LABEL[e[0]] || e[1]; }); });
@@ -174,12 +151,9 @@
   function accepts(n, kind, l) { return paletteFor(n, l).some(function (e) { return e[0] === kind; }); }
   function addPaletteFor(n, l) { return (n && ADD_AS[n.kind]) || paletteFor(n, l); }
   function addLabel(kind, into, l) { var e = addPaletteFor(into, l).filter(function (x) { return x[0] === kind; })[0]; return e ? e[1] : ADD_LABEL[kind] || kind; }
-  // Kinds whose boxes say what they are in the label above the title.
   var TYPE_LABELED = { actor: 1, system: 1, external: 1, flow: 1, machine: 1 };
   function compOf(n) { for (var p = n; p; p = p.parent) if (p.kind === "component") return p; return null; }
   function titleOf(n) { return n.title || kindLabel(n); }
-
-  // ------------------------------------------------------------------ text
 
   var mctx = document.createElement("canvas").getContext("2d");
   function tw(t, font) { mctx.font = font; return mctx.measureText(t).width; }
@@ -194,7 +168,6 @@
         var test = line ? line + " " + word : word;
         if (mctx.measureText(test).width <= maxW) { line = test; return; }
         if (line) out.push(line);
-        // A word wider than the box breaks too, at a capital letter or bracket when one is near the end.
         while (word.length > 2 && mctx.measureText(word).width > maxW) {
           var cut = word.length - 1;
           while (cut > 1 && mctx.measureText(word.slice(0, cut)).width > maxW) cut--;
@@ -209,7 +182,6 @@
     return out;
   }
 
-  // A box's text laid out at its natural width, or at width w once it has been resized by hand.
   function measure(n, w) {
     var key = w || 0;
     if (!n._mc) n._mc = {};
@@ -251,8 +223,6 @@
     n._mc[key] = m;
     return m;
   }
-
-  // ------------------------------------------------------------------ layout
 
   var elk = null;
   var ELK_OPTS = {
@@ -317,7 +287,6 @@
       });
       LW = maxX + pad; LH = y + rowH + pad;
     } else {
-      // Upper levels try both directions and keep the one whose children look largest on a landscape screen.
       var dirs = n.kind === "flow" ? ["DOWN"] : n.kind === "world" || n.kind === "system" || n.kind === "container" || n.kind === "component" ? ["RIGHT", "DOWN"] : ["RIGHT"];
       var r = null, best = -1;
       for (var d = 0; d < dirs.length; d++) {
@@ -337,7 +306,6 @@
     return { LW: LW, LH: LH, pos: pos, routes: routes };
   }
 
-  // A step's lifelines in its own units: one column per participant, one row per message, gaps wide enough for the labels.
   var SQ = { pad: 10, top: 8, headH: 30, gap0: 26, row: 30, font: 11, minGap: 120 };
   var SEQW = 232;
   function seqLayout(n) {
@@ -364,8 +332,6 @@
     return { LW: Math.max(xs.length ? xs[xs.length - 1] + tail : 0, minW, 120), LH: y0 + (msgs.length - 1) * SQ.row + 24, xs: xs, heads: heads,
              ys: msgs.map(function (m, j) { return y0 + j * SQ.row; }), pos: {}, routes: [] };
   }
-  // The collapsed list of a box's children: each name wrapped to the box with a hanging indent,
-  // as many names as the rows allow, then "+ N more".
   function previewKids(n, lens) {
     return kids(n, lens).filter(function (k) { return k.title && (n.kind !== "component" || lens === "s" || isMechanism(k)); });
   }
@@ -381,7 +347,6 @@
     return out;
   }
 
-  // A step with lifelines at width w: its title on top, and the participants in a line, shown while the lifelines are too small.
   function seqText(n, b, w) {
     var inner = w - 2 * S.pad;
     b.headLines = wrap(n.title, fnt("bold", S.body), inner);
@@ -396,17 +361,13 @@
     b.w = SEQW; b.s = (SEQW - 2 * S.pad) / c.LW; b.ox = S.pad; b.oy = b.headerH; b.content = c;
     b.h = b.headerH + seqBodyH(b) + S.pad;
   }
-  // The text of a box below its header: its description, and the init.lua line when it has one.
   function leafBody(n, m) { return m.textH + (codeLine(n) ? S.mono * 1.7 : 0); }
-  // The least height a box needs at width w (its natural width when w is left out).
   function needHeight(n, w) {
     if (n.seq) return seqText(n, {}, w).headerH + 24;
     var m = measure(n, w);
     return STEP[n.kind] ? m.h : m.headerH + leafBody(n, m) + 2 + S.pad;
   }
-  // Where the inside of a box starts: below its header (at the top for steps and the context).
   function topOf(n, b) { return n.seq ? b.headerH : STEP[n.kind] || n.kind === "world" ? 0 : measure(n, b.w).headerH; }
-  // A box's automatic size and inner offsets, kept so its edits can be reset.
   function autoOf(n, b) { return { w: b.w, h: b.h, ox: b.ox, oy: b.oy, headerH: topOf(n, b) }; }
 
   async function layoutNode(n, lens) {
@@ -420,7 +381,6 @@
     } else if (STEP[n.kind] || !ks.length) {
       b.w = measure(n).w; b.h = needHeight(n);
     } else {
-      // The body takes the shape of the diagram inside; the collapsed list of children gets whatever rows fit.
       var m = measure(n), content = await layoutChildren(n, ks, lens);
       var bodyW = m.inner, rowH = S.body * S.lh, leafH = leafBody(n, m);
       var bodyH = Math.max(leafH + 8 + rowH * Math.min(ks.length, 2) + 2, Math.min(bodyW * content.LH / content.LW, bodyW * 1.5));
@@ -446,15 +406,11 @@
     }
   }
 
-  // ------------------------------------------------------------------ view state
-
   var canvas = document.getElementById("map");
   var ctx = canvas.getContext("2d");
   var stage = document.getElementById("stage");
   var mini = document.getElementById("mini");
   var mctx2 = mini.getContext("2d");
-  // No line on the minimap is thinner than one pixel: the map's own drawing makes far-out lines half a pixel, which
-  // there would wash every border and arrow out to grey.
   (function () {
     var lw = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "lineWidth");
     if (lw && lw.get && lw.set) Object.defineProperty(mctx2, "lineWidth", {
@@ -462,15 +418,15 @@
       set: function (v) { lw.set.call(mctx2, Math.max(1, v)); }
     });
   })();
-  var MINI_SPAN = 5; // the minimap is this many screens wide, so its view marker is a fifth of its width
+  var MINI_SPAN = 5;
   var lens = "s";
-  try { if (localStorage.getItem(STORE_ID + "-lens") === "b") lens = "b"; } catch (e) { /* storage blocked */ }
+  try { if (localStorage.getItem(STORE_ID + "-lens") === "b") lens = "b"; } catch (e) { }
   var VW = 800, VH = 600, dpr = 1;
   var t = { k: 1, x: 0, y: 0 };
   var zoom = null, kFit = 1, kMin = 0.5, kMax = 1000;
   var levelK = { s: [], b: [] };
   var hits = [], hovered = null, hoverKey = null, selected = null, focus = null, focusLevel = 0;
-  var bare = false; // true while the minimap is drawn: shapes, colors, arrows and the selection, but no text
+  var bare = false;
   var C = {};
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var ready = false, queued = false;
@@ -490,8 +446,6 @@
     requestAnimationFrame(function () { queued = false; draw(); });
   }
 
-  // ------------------------------------------------------------------ drawing helpers
-
   function rrect(x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));
     ctx.beginPath();
@@ -503,8 +457,6 @@
     ctx.closePath();
   }
 
-  // A source path that fits maxW at this size: it drops leading folders ("…/jiralite/App.java:7") until it fits, and
-  // ends with the file name and line. Text drawn as greeking bars is already clamped to maxW, so it is left as is.
   function fitPath(text, role, size, maxW) {
     if (size < 3.6) return text;
     ctx.font = fnt(role, size);
@@ -517,7 +469,6 @@
     return parts[parts.length - 1];
   }
 
-  // Draws lines of text at a screen font size; tiny text becomes faint bars ("greeking") instead.
   function textLines(lines, x, y, role, size, lineH, color, align, maxW) {
     if (bare || !lines.length || size < 0.9) return;
     if (size < 3.6) {
@@ -540,7 +491,6 @@
     ctx.textAlign = "left";
   }
 
-  // Lines centred on a point: each line's capital letters sit in the middle of its row, so the text looks centred in its shape.
   function centeredLines(lines, cx, cy, role, size, lh, color, maxW) {
     if (bare) return;
     var top = cy - lines.length * lh / 2;
@@ -555,9 +505,7 @@
     ctx.textBaseline = "top";
   }
 
-  // When a box's own title would be too small to read, its name alone is drawn on one line, fitted to the box.
   var LEGIBLE = 8, labelW = {};
-  // A line's width per pixel of font size, remembered.
   function unitW(text, role) {
     var key = role + "|" + text;
     if (labelW[key] === undefined) labelW[key] = tw(text, fnt(role, 10)) / 10;
@@ -582,7 +530,6 @@
     return size;
   }
 
-  // An element's colors: its kind's, or the ones picked for it by hand.
   function baseColors(n) {
     var k = n.kind;
     if (n.seq || k === "action") return { fill: C["t-step"], stroke: C["s-step"], ink: C.ink };
@@ -611,7 +558,6 @@
     return "#" + [d[0], d[1], d[2]].map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("");
   }
 
-  // A UML ref frame: a box with a "ref" tag in its corner. It is a link to another mechanism.
   function refFrame(x, y, w, h, f, strong, fill, stroke) {
     stroke = stroke || C["s-ref"];
     rrect(x, y, w, h, 3 * f);
@@ -629,7 +575,6 @@
     if (8.5 * g >= 3.6) textLines(["ref"], x + 4 * g, y + 1.5 * g, "mono", 8.5 * g, 9 * g, C.bg, "left", tw0);
   }
 
-  // One line of text that may be a link: blue, underlined on hover, and clickable through the hit list.
   function linkText(text, x, y, role, size, color, align, key, target) {
     if (bare) return;
     if (size < 3.6) { textLines([text], x, y - size / 2, role, size, size, color, align, 1e9); return; }
@@ -645,11 +590,9 @@
     hits.push({ n: target, link: target, key: key, x: left - 3, y: y - size * 0.75, w: w + 6, h: size * 1.5 });
   }
 
-  // The text of a box that has to fit its width: shrinks to fit, and becomes faint bars when tiny.
   function fittedText(text, cx, cy, maxW, role, size, color, key, target) {
     linkText(text, cx, cy, role, Math.min(size, maxW / unitW(text, role)), color, "center", key, target);
   }
-  // The dot in a step's corner that says it exists in init.lua today.
   function codeDot(n, x, y, w, f) {
     if (!codeLine(n) || w <= 18) return;
     ctx.beginPath();
@@ -658,7 +601,6 @@
     ctx.fill();
   }
 
-  // The selected or hovered box's accent border; on the minimap (bare) a thin one, so it is not taken for the marker.
   function outline(n, drawPath) {
     if (n !== selected && n !== hovered) return;
     var a = ctx.globalAlpha;
@@ -670,8 +612,6 @@
     ctx.stroke();
     ctx.globalAlpha = a;
   }
-
-  // ------------------------------------------------------------------ drawing
 
   function drawBox(n, x, y, w, h, f, alpha) {
     var st = STYLE[n.kind] || STYLE.component, col = colorsOf(n);
@@ -920,7 +860,6 @@
       var ex = sp[n - 1].x, ey = sp[n - 1].y, px = sp[n - 2].x, py = sp[n - 2].y;
       arrowHead(ex, ey, px, py, size, type === "use" ? "open" : "filled", col);
       if (lit) {
-        // While an arrow is being dragged all its joints stay visible; straight ones merge only on release.
         var dragging = drag && drag.moved && drag.tg.edge && drag.tg.edge.key === r.key;
         ctx.globalAlpha = 1;
         for (var i = 1; r.bends && i < n - 1; i++) {
@@ -933,7 +872,6 @@
           ctx.strokeStyle = C.accent;
           ctx.stroke();
         }
-        // A straight stretch slides when dragged; the dot in its middle pulls out a new corner instead.
         if (hitRec && !dragging) hitRec.mids = midHandles(sp);
         ((hitRec && hitRec.mids) || []).forEach(function (m) {
           ctx.beginPath();
@@ -1039,8 +977,6 @@
     updateRuler();
   }
 
-  // ------------------------------------------------------------------ focus, breadcrumb, ruler
-
   function hitAt(px, py, boxesOnly) {
     for (var i = hits.length - 1; i >= 0; i--) {
       var h = hits[i];
@@ -1071,7 +1007,6 @@
   var crumbsEl = document.getElementById("crumbs");
   function pathOf(n) { var p = []; while (n) { p.unshift(n); n = n.parent; } return p; }
   function placeName(n) { return n.kind === "world" ? "Everything" : n.title; }
-  // Where a box is, for a list: its two nearest parents.
   function whereOf(n) { return pathOf(n).slice(1, -1).map(function (a) { return a.title; }).slice(-2).join(" › "); }
   function renderCrumbs() {
     var p = pathOf(focus);
@@ -1085,8 +1020,6 @@
 
   var track = document.getElementById("track"), marker = document.getElementById("marker"), readout = document.getElementById("readout");
   function rulerPos(k) { return clamp((Math.log(k) - Math.log(kMin)) / (Math.log(kMax) - Math.log(kMin)), 0, 1); }
-  // The ruler's width is a map setting ("ruler", 0 = automatic: fits the longest level name). While editing, its
-  // right edge can be dragged (names wrap when it is narrow) and double-clicked back to automatic.
   var appEl = document.querySelector(".app"), rulerEl = document.querySelector(".ruler"), grip = document.getElementById("ruler-grip");
   function rulerDefault() {
     var nm = document.querySelector(".tick .nm"), c = document.createElement("canvas").getContext("2d"), widest = 0;
@@ -1144,12 +1077,12 @@
   function computeLevels() {
     var root = MODEL.L[lens];
     kFit = Math.min(VW / (root.ww * 1.06), VH / (root.wh * 1.06));
-    var top = LEVEL_NAMES[lens].length - 1, widths = [];
-    for (var i = 0; i <= top + 1; i++) widths.push([]);
+    var top = LEVEL_NAMES[lens].length - 1, widths = [], opens = [];
+    for (var i = 0; i <= top + 1; i++) { widths.push([]); opens.push([]); }
     (function walk(n) {
       var b = n.L[lens];
       if (!b) return;
-      if (n.depth >= 1 && n.depth <= top && b.content) widths[n.depth].push(b.ww);
+      if (n.depth >= 1 && n.depth <= top && b.content) { widths[n.depth].push(b.ww); opens[n.depth].push(ownOpenAt(n, 1) * 1.02); }
       if (n.depth === top + 1) widths[top + 1].push(b.ww);
       kids(n, lens).forEach(walk);
     })(MODEL);
@@ -1157,7 +1090,7 @@
     var ks = [kFit];
     for (var d = 1; d <= top; d++) {
       var w = median(widths[d]);
-      ks.push(Math.max(w ? 0.82 * Math.min(VW, VH * 1.4) / w : ks[d - 1] * 6, ks[d - 1] * LEVEL_STEP));
+      ks.push(Math.max(w ? 0.82 * Math.min(VW, VH * 1.4) / w : ks[d - 1] * 6, median(opens[d]) || 0, ks[d - 1] * LEVEL_STEP));
     }
     levelK[lens] = ks;
     var leaf = median(widths[top + 1]) || median(widths[top]);
@@ -1166,14 +1099,6 @@
     if (zoom) zoom.scaleExtent([kMin, kMax]);
   }
 
-  // ------------------------------------------------------------------ minimap
-
-  // The minimap is the view zoomed out: the middle of the screen in its middle, MINI_SPAN screens wide, so the
-  // marker keeps one size and shows just what is on screen while the map zooms under it.
-  // It is drawn by the map's own drawing functions, pointed at the minimap for the moment (ctx, the camera, the
-  // screen size and the hit lists), so every box, step and arrow has the same shape and colors; bare leaves out
-  // text and hover marks, and every level is drawn at once while it is big enough to see. While the minimap is
-  // dragged it holds still (mini._hold, see miniPan), so the marker follows the pointer; it centres again on release.
   function drawMini() {
     var mw = mini.clientWidth, mh = mini.clientHeight;
     if (!mw) return;
@@ -1201,7 +1126,6 @@
     mctx2.strokeRect(ox + vx * s - fw / 2, oy + vy * s - fh / 2, fw, fh);
     mini._map = mm;
   }
-  // drawContent and drawNode for the minimap: the same culling and drawing, but every level open at once.
   function miniContent(n) {
     var b = n.L[lens], c = b.content;
     if (!c) return;
@@ -1219,16 +1143,12 @@
     });
   }
 
-  // ------------------------------------------------------------------ camera
-
   function viewOf(n) {
     var b = n.L[lens], pad = n.kind === "world" ? 1.06 : 1.22;
     var k = clamp(Math.min(VW / (b.ww * pad), VH / (b.wh * pad)), kMin, kMax);
     var cx = b.wx + b.ww / 2, cy = b.wy + b.wh / 2;
     return d3.zoomIdentity.translate(VW / 2 - cx * k, VH / 2 - cy * k).scale(k);
   }
-  // To a place out of view the camera climbs until both places show, crosses, and comes down. It follows d3's
-  // smooth zoom path, whose rho sets how high it climbs; d3's default stays for moves within the view.
   function go(target, instant, done) {
     var sel = d3.select(canvas), f = settingOf("flight") / FLIGHT;
     if (instant || reduceMotion || !f) { sel.interrupt(); sel.call(zoom.transform, target); if (done) done(); return; }
@@ -1243,10 +1163,6 @@
   }
   function viewRect(v) { return [-v.x / v.k, -v.y / v.k, (VW - v.x) / v.k, (VH - v.y) / v.k]; }
   function highest(path) { for (var s = 0, w = 0; s <= 32; s++) w = Math.max(w, path(s / 32)[2]); return w; }
-  // A move into the other lens first zooms out to the box around the view that both lenses show, switches there
-  // (that box stays put while its inside changes), and goes on from it. With at (a function giving a view in the
-  // other lens), the switch instead puts the camera over that view at the zoomed-out scale, so what follows is a
-  // zoom in with no pan.
   function viaLens(l, then, instant, at) {
     if (l === lens || instant || reduceMotion || !ready) return withLens(l, then, at);
     var shared = focus || MODEL;
@@ -1258,10 +1174,6 @@
     if (!quiet) remember();
     viaLens(lensFor(n), function () { go(viewOf(n), instant); }, instant);
   }
-  // Every deliberate move (following a link, flying into a box, a level on the ruler, Fit, one level up)
-  // remembers where you were, so Back can return there; Forward undoes a Back until the next move.
-  // Browsers keep 50 history entries per tab, so Back keeps 49 moves: one more and Back would outrun the
-  // browser's history and stop working while it still looked enabled.
   var TRAIL_MAX = 49, trail = [], ahead = [], lastJumpAt = 0, backBtn = document.getElementById("back"), fwdBtn = document.getElementById("forward");
   function updateBack() { backBtn.disabled = !trail.length; fwdBtn.disabled = !ahead.length; }
   function here() { return { lens: lens, k: t.k, x: t.x, y: t.y, sel: selected }; }
@@ -1279,17 +1191,24 @@
     }
   }
   function viewFor(n) { return (STEP[n.kind] && !n.seq) || n.kind === "method" ? n.parent : n; }
-  // The zoom at which a box with children is fully open: past its level's gate, wide enough and with readable text
-  // (the same three things the drawing checks, see reveal and levelGate). 0 for a box with nothing inside.
-  function openK(n) {
+  function ownOpenAt(n, f) {
+    var b = n.L[lens];
+    if (!b || !b.content) return 0;
+    var rev = REV0 + f * (REV1 - REV0), txt = TXT0 + f * (TXT1 - TXT0);
+    if (STEP[n.kind]) return Math.max(ownOpenAt(n.parent, f), rev / ((SEQW - 2 * S.pad) * b.sc), txt / ((S.body - 1) * b.sc));
+    return Math.max(rev / (mFor(n).inner * b.sc), txt / (S.body * b.sc));
+  }
+  function openAt(n, f) {
     var b = n.L[lens], ks = levelK[lens], d = n.depth, k = 0;
     if (!b || !b.content) return 0;
-    if (ks && d >= 1 && d < ks.length) k = Math.min(ks[d - 1] * 1.5, Math.sqrt(ks[d - 1] * ks[d]));
-    return Math.max(k, REV1 / (mFor(n).inner * b.sc), TXT1 / (S.body * b.sc)) * 1.02;
+    if (STEP[n.kind]) return Math.max(openAt(n.parent, f), ownOpenAt(n, f));
+    if (ks && d >= 1 && d < ks.length) {
+      var lo = ks[d - 1] * 1.05, hi = Math.min(ks[d - 1] * 1.5, Math.sqrt(ks[d - 1] * ks[d]));
+      k = hi > lo ? lo * Math.pow(hi / lo, f) : hi;
+    }
+    return Math.max(k, ownOpenAt(n, f));
   }
-  // Where a jump lands: the box viewFor names, framed. A step or method is drawn only inside its open parent, so
-  // when the parent's frame is too far out for it to open (a big flow whose steps are small), the jump goes close
-  // enough that it opens, centred on the target itself so it is in view.
+  function openK(n) { return openAt(n, 1) * 1.02; }
   function jumpView(n) {
     var v = viewFor(n), view = viewOf(v);
     if (v === n) return view;
@@ -1323,11 +1242,8 @@
     updateBack();
     revisit(h);
   }
-  // Each remembered move is also an entry in the browser's own history, so whatever the browser treats as Back
-  // and Forward (mouse side buttons, ⌘[ ⌘], trackpad swipes, its Back button) moves through the map. Where the
-  // page may not use the history (some sandboxed frames), Back and Forward act directly.
   var useHistory = false, histPos = 0;
-  try { history.replaceState({ zs: 0 }, ""); useHistory = true; } catch (e) { /* history not available here */ }
+  try { history.replaceState({ zs: 0 }, ""); useHistory = true; } catch (e) { }
   window.addEventListener("popstate", function (ev) {
     if (!useHistory) return;
     var pos = ev.state && typeof ev.state.zs === "number" ? ev.state.zs : 0;
@@ -1339,9 +1255,6 @@
   backBtn.addEventListener("click", goBack);
   fwdBtn.addEventListener("click", goForward);
 
-  // Mouse buttons for Back and Forward, set in Map settings. Side buttons that keep their usual meaning are left
-  // to the browser, whose history then moves the map; any other assignment is taken here, and the browser is kept
-  // from using that button for its own history or for scrolling.
   function mouseAction(ev) {
     return ev.button === BUTTON_INDEX[settingOf("mouseBack")] ? goBack : ev.button === BUTTON_INDEX[settingOf("mouseForward")] ? goForward : null;
   }
@@ -1357,19 +1270,14 @@
 
   function goUp() { flyTo(focus && focus.parent ? focus.parent : MODEL); }
 
-  // ------------------------------------------------------------------ bookmarks
-
-  // Numbered bookmarks 1–9 on boxes, kept in this browser for this map. ⌃⇧ and a digit sets one on the box under
-  // the pointer (a blue link: the box it points to; else the selected box, else the box in view); the same keys on
-  // the same box clear it, and a number already elsewhere moves here. ⌃ and the digit flies to it.
   var MARKS_KEY = STORE_ID + "-bookmarks", marks = {}, pointer = null, noteTimer = 0;
   var marksBtn = document.getElementById("marks-btn"), marksMenu = document.getElementById("marks-menu"), noteEl = document.getElementById("note");
-  try { marks = JSON.parse(localStorage.getItem(MARKS_KEY)) || {}; } catch (e) { /* storage blocked */ }
+  try { marks = JSON.parse(localStorage.getItem(MARKS_KEY)) || {}; } catch (e) { }
   function marked(i) { var n = byId[marks[i]]; return n && !n._gone ? n : null; }
   function markOf(n) { for (var i = 1; i <= 9; i++) if (marks[i] === n.id) return i; return 0; }
   function freeMark() { for (var i = 1; i <= 9; i++) if (!marked(i)) return i; return 0; }
   function saveMarks() {
-    try { localStorage.setItem(MARKS_KEY, JSON.stringify(marks)); } catch (e) { /* kept for this visit only */ }
+    try { localStorage.setItem(MARKS_KEY, JSON.stringify(marks)); } catch (e) { }
     if (!marksMenu.hidden) renderMarks();
     if (selected) renderPanel();
     schedule();
@@ -1393,8 +1301,6 @@
     clearTimeout(noteTimer);
     noteTimer = setTimeout(function () { noteEl.hidden = true; }, 2200);
   }
-  // A badge centred on x, y: a circle, or for a bookmark (ribbon) the header button's flag notched at the bottom,
-  // with its text above the notch.
   function markBadge(c, x, y, r, text, fill, ink, ribbon) {
     var ty = y;
     c.beginPath();
@@ -1420,11 +1326,6 @@
     c.textBaseline = "middle";
     c.fillText(String(text), x, ty + 0.5);
   }
-  // A bookmark's badge sits on its box's top-left corner at one size at every zoom, so the overview shows them
-  // all; a question's badge on the top-right corner, once the box is large enough to read. Badges that would
-  // cover each other (nearby boxes, zoomed out) line up side by side.
-  // Every badge fades by MARK_FADE for each level its box is away from the level in view (a box of depth d sits on
-  // level d − 1), down to MARK_MIN, so marks on boxes deeper or shallower than what you look at stay quiet.
   var MARK_FADE = 0.25, MARK_MIN = 0.1;
   function markAlpha(n) { return clamp(1 - MARK_FADE * Math.abs(n.depth - 1 - focusLevel), MARK_MIN, 1); }
   function drawMarks() {
@@ -1462,7 +1363,6 @@
     });
     ctx.globalAlpha = alpha;
   }
-  // The menu lists the bookmarks of both lenses and offers to bookmark the selected box or the box in view.
   function renderMarks() {
     var html = "", any = false;
     for (var i = 1; i <= 9; i++) {
@@ -1487,11 +1387,6 @@
   marksBtn.addEventListener("click", function () { showMarks(marksMenu.hidden); });
   document.addEventListener("mousedown", function (ev) { if (!ev.target.closest("#marks-wrap")) showMarks(false); });
 
-  // ------------------------------------------------------------------ sources and questions
-
-  // Where a box's content came from: its code link, plus from: "doc" (doc, docAt), "inferred" (why) or
-  // "answer". And the question its sources left open: ask {q, guess, conflict}. Answers are saved with the
-  // edits, so /zooschem:get can read them and update the map.
   var DOC_URL = (CONFIG.docs || {}).url || "";
   var ASK_MARK = { open: "?", conflict: "!", answered: "✓" };
   var asked = [], asksEl = document.getElementById("asks"), asksBtn = document.getElementById("asks-btn");
@@ -1508,7 +1403,6 @@
     asksBtn.title = open + " open question" + (open === 1 ? "" : "s") + ", " + (asked.length - open) + " answered: places the sources didn't settle";
     if (!asksMenu.hidden) renderAsks();
   }
-  // Conflicts first, then open questions, then the answered ones.
   function renderAsks() {
     var order = { conflict: 0, open: 1, answered: 2 };
     asksMenu.innerHTML = asked.slice().sort(function (a, b) { return order[askState(a)] - order[askState(b)]; }).map(function (n) {
@@ -1546,7 +1440,6 @@
     if (n.from === "answer") out.push("<span>From your answer</span>");
     return out.length ? '<p class="from">' + out.join("") + "</p>" : "";
   }
-  // An answer is saved at once, Edit or not: put on top of what is saved now, like Save does.
   async function saveAnswer(id, text) {
     if (!store.save || store.canWrite === false) return note("Answers can't be saved here");
     try {
@@ -1570,11 +1463,6 @@
     }
   }
 
-  // ------------------------------------------------------------------ changes for code
-
-  // Edits that ask the code to change: added and removed boxes and arrows, new titles, kinds, attributes, link
-  // targets and lifelines, and a box's "Change for code" note. /zooschem:set makes them in the code and folds
-  // them into the model, which ends them here. Places, sizes, colors and descriptions stay edits of the map.
   var pending = [], changesEl = document.getElementById("changes"), changesBtn = document.getElementById("changes-btn");
   var changesMenu = document.getElementById("changes-menu");
   function changesOf(n) {
@@ -1635,9 +1523,6 @@
       (edits.changes[n.id] && !editing ? "<p>" + esc(edits.changes[n.id]) + "</p>" : "") + "</div>";
   }
 
-  // ------------------------------------------------------------------ lens
-
-  // The second lens is laid out after the first one is on screen; a switch before then waits for it.
   var laidOut = {}, lensReady = {};
   async function layoutLens(l) {
     await layoutNode(MODEL, l);
@@ -1654,9 +1539,6 @@
     lensReady[l].then(function () { status.hidden = true; withLens(l, then, at); });
   }
 
-  // keepView keeps the box both lenses show at the same place and size on screen. at (see viaLens) moves the
-  // camera, before anything is drawn in the new lens, to the middle of the view it gives, at the kept scale or at
-  // that view's own if it is further out.
   function setLens(next, keepView, at) {
     if (next === lens) return;
     var anchor = focus || MODEL, before = null;
@@ -1667,7 +1549,7 @@
       before = { x: ob.wx * t.k + t.x, y: ob.wy * t.k + t.y, w: ob.ww * t.k };
     }
     lens = next;
-    try { localStorage.setItem(STORE_ID + "-lens", lens); } catch (e) { /* storage blocked */ }
+    try { localStorage.setItem(STORE_ID + "-lens", lens); } catch (e) { }
     markLens();
     computeLevels();
     buildRuler();
@@ -1688,8 +1570,6 @@
     document.querySelectorAll(".lens [data-lens]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.lens === lens)); });
   }
 
-  // ------------------------------------------------------------------ details panel
-
   var panel = document.getElementById("panel");
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
@@ -1701,8 +1581,6 @@
     schedule();
   }
 
-  // Map settings: the header title (with the part shown in the accent color), the subtitle, and the text size
-  // at which a box opens into its next level. Edited in the card while editing; saved with the map's edits.
   var settingsOpen = false;
   function settingOf(k) { return edits.settings && edits.settings[k] !== undefined ? edits.settings[k] : DEFAULTS[k]; }
   function applySettings() {
@@ -1714,13 +1592,13 @@
       b.textContent = accent;
       h1.append(b, title.slice(at + accent.length));
     }
-    // The header cuts a long subtitle off with "…"; the tooltip shows all of it.
     var subtitle = document.getElementById("map-subtitle");
     subtitle.textContent = subtitle.title = settingOf("subtitle");
     document.title = title;
     TXT0 = settingOf("reveal");
     TXT1 = TXT0 + 8;
     applyRuler();
+    if (ready) { computeLevels(); buildRuler(); }
   }
   function setSetting(k, v) {
     if (v === DEFAULTS[k]) delete edits.settings[k]; else edits.settings[k] = v;
@@ -1754,13 +1632,11 @@
       '<p class="actions"><button type="button" data-settings-reset>Defaults</button><button type="button" data-close>Close</button></p>';
   }
 
-  // The Map settings card can be dragged by its top bar; this browser remembers the place, kept inside the map
-  // even when the window is smaller next time. Other cards stay where the stylesheet puts them.
   var POS_KEY = STORE_ID + "-settings-pos", panelPos = null;
   try {
     var storedPos = JSON.parse(localStorage.getItem(POS_KEY) || "null");
     if (storedPos && Number.isFinite(storedPos.x) && Number.isFinite(storedPos.y)) panelPos = { x: storedPos.x, y: storedPos.y };
-  } catch (e) { /* storage blocked */ }
+  } catch (e) { }
   function placePanel() {
     var s = panel.style, moved = editing && settingsOpen && panelPos;
     if (moved) {
@@ -1785,7 +1661,7 @@
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       document.body.classList.remove("dragging-panel");
-      if (panelPos) try { localStorage.setItem(POS_KEY, JSON.stringify(panelPos)); } catch (e) { /* storage blocked */ }
+      if (panelPos) try { localStorage.setItem(POS_KEY, JSON.stringify(panelPos)); } catch (e) { }
     }
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -1812,7 +1688,6 @@
     else if (n.text) html += "<p>" + esc(n.text) + "</p>";
     if (!editing && n.attrs && n.attrs.length) html += '<ul class="attrs">' + n.attrs.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("") + "</ul>";
     var at = codeLine(n);
-    // <wbr> after each "/" lets a long path wrap at folder boundaries instead of widening the card.
     var where = at && esc(codeText(at)).replace(/\//g, "/<wbr>"), exists = SRC.exists ? "<span>" + esc(SRC.exists) + "</span>" : "";
     if (at) html += '<p class="code">' + (CODE_URL ? '<a href="' + esc(codeHref(at)) + '" target="_blank" rel="noopener">' + where + "</a>" : "<b>" + where + "</b>") + exists + "</p>";
     else if (SRC.missing && (n.kind === "method" || n.kind === "action" || n.kind === "decision")) html += '<p class="code"><span>' + esc(SRC.missing) + "</span></p>";
@@ -1873,7 +1748,6 @@
     html += '<p class="actions"><button type="button" class="danger" data-delete>Delete ' + esc(kindLabel(n).toLowerCase()) + "</button></p>";
     return html + "</div>";
   }
-  // The kinds an element can switch to: the ones its parent takes. A box with things inside stays a box that holds them.
   function kindOptions(n) {
     if (!n.parent) return [];
     var list = paletteFor(n.parent, lensFor(n)), full = listOf(n, "s").length || listOf(n, "b").length;
@@ -1912,7 +1786,6 @@
       return '<label class="color"><input type="color" data-prop="' + f + '" value="' + toHex(p[f] || base[f]) + '"><em>' + COLOR_FIELDS[f] + "</em></label>";
     }).join("") + (custom ? '<button type="button" class="link" data-prop-clear>Default colors</button>' : "") + "</div></div>";
   }
-  // The lifelines of a step as an ordered list of calls: from, to, what is called; or a ref to a mechanism.
   function seqSpecOf(n) { return JSON.parse(JSON.stringify(edits.seq[n.id] || specFromSeq(n.seq))); }
   function callsEditor(n) {
     var spec = seqSpecOf(n), last = spec.msgs.length - 1;
@@ -1995,22 +1868,25 @@
     else if (el.dataset.result) pickResult(el.dataset.result);
   });
 
-  function goLevel(d) {
-    if (d === 0) return flyTo(MODEL);
-    var cx = (VW / 2 - t.x) / t.k, cy = (VH / 2 - t.y) / t.k, best = null, bestD = Infinity;
+  function goLevel(d, instant) {
+    if (d === 0) return flyTo(MODEL, instant);
+    var k = levelK[lens][d], cx = (VW / 2 - t.x) / t.k, cy = (VH / 2 - t.y) / t.k, found = [];
     (function walk(n) {
       var b = n.L[lens];
       if (!b || b.wx === undefined) return;
       if (n.depth === d && b.content) {
-        var dx = clamp(cx, b.wx, b.wx + b.ww) - cx, dy = clamp(cy, b.wy, b.wy + b.wh) - cy, dist = dx * dx + dy * dy;
-        if (dist < bestD) { bestD = dist; best = n; }
+        var dx = clamp(cx, b.wx, b.wx + b.ww) - cx, dy = clamp(cy, b.wy, b.wy + b.wh) - cy;
+        var w = b.ww * k / VW, h = b.wh * k / VH, shows = openAt(n, 0.5) <= k && (w >= 0.45 || h >= 0.45);
+        found.push({ n: n, dist: dx * dx + dy * dy, rank: shows ? (w <= 1 && h <= 1 ? 0 : 1) : 2 });
       }
       kids(n, lens).forEach(walk);
     })(MODEL);
-    if (best) flyTo(best);
+    if (!found.length) return;
+    found.sort(function (p, q) { return p.rank - q.rank || p.dist - q.dist; });
+    var b = found[0].n.L[lens], bx = b.wx + b.ww / 2, by = b.wy + b.wh / 2;
+    remember();
+    go(d3.zoomIdentity.translate(VW / 2 - bx * k, VH / 2 - by * k).scale(k), instant);
   }
-
-  // ------------------------------------------------------------------ search
 
   var search = document.getElementById("search"), results = document.getElementById("results");
   function searchable() {
@@ -2047,19 +1923,8 @@
   });
   document.addEventListener("mousedown", function (ev) { if (!ev.target.closest(".search")) results.hidden = true; });
 
-  // ------------------------------------------------------------------ hand edits
-  // Edits lie over the automatic layout and are saved apart from the model:
-  //   boxes[lens][id]: {x, y} in the parent's diagram units, {w, h, ox, oy} in the box's own units;
-  //   bends[lens][container id + "#" + arrow]: [[x, y], ...] in the container's diagram units;
-  //   labels[lens][container id + "#" + arrow]: {t, d}, an arrow's note moved along it (t of its length) and aside (d);
-  //   notes[container id + "#" + arrow]: an arrow's note reworded ("" removes it, one can be added to any arrow);
-  //   text[id]: {title, text}.
-  // Every box keeps its automatic layout (b.auto, content.autoPos), so edits can always be undone or reset.
   var edits = EDITS.empty(), routeCache = {};
-  // An arrow's note sits at a point along the arrow (t: 0..1 of its length), moved at most NOTE_SIDE to its side.
   var NOTE_SIDE = 24;
-  // What saved edits may refer to, for the checks in src/edits.js: the model's elements, the kinds that can be
-  // added, the source links and how far a note moves aside.
   var EDIT_RULES = { isNode: function (id) { return Object.prototype.hasOwnProperty.call(byId, id); }, kinds: ADD_LABEL, edgeKinds: EDGE_KIND, code: CODE, noteSide: NOTE_SIDE };
 
   function captureAuto(l) {
@@ -2071,14 +1936,12 @@
     })(MODEL);
   }
 
-  // The measurements a box is drawn with: at its own width once it has been resized.
   function mFor(n) {
     var b = n.L[lens];
     if (STEP[n.kind]) return b && b.custom ? measure(n, b.w) : measure(n);
     return measure(n, b && b.w);
   }
 
-  // The space a box's children take, in its diagram units.
   function kidsExtent(n, l) {
     var c = n.L[l].content, e = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     if (!n.seq) kids(n, l).forEach(function (k) {
@@ -2090,7 +1953,6 @@
   }
   function headerOf(n, w) { return n.seq ? seqText(n, {}, w).headerH : measure(n, w).headerH; }
 
-  // A box's size and inner layout, from its automatic layout, its edits and its current text.
   function restyle(n, l) {
     var b = n.L[l], a = b.auto, o = edits.boxes[l][n.id] || {};
     if (n.kind === "world") return;
@@ -2112,8 +1974,6 @@
     var m = measure(n, b.custom ? o.w : a.w);
     b.w = m.w;
     if (!b.content) { b.h = Math.max(o.h || 0, needHeight(n, b.w)); return; }
-    // A box always holds its children. One moved into room that is gone again (the box was reset, or a diagram
-    // above it was) would stick out: then the inside shifts right or down and the box grows, as it does at the bottom.
     var e = kidsExtent(n, l), left = S.pad - e.x0 * b.s;
     b.ox = o.ox != null ? o.ox : a.ox;
     if (b.ox < left - 0.05) b.ox = left;
@@ -2131,7 +1991,6 @@
     if (title === n.title && text === n.text) return;
     n.title = title; n.text = text; n._mc = null;
   }
-  // A ref in a component's major logic is named after the mechanism it points to.
   function syncRefTitles() {
     allNodes().forEach(function (r) {
       var id = r.id, picked = r._added || id.indexOf(".logic.") > 0 || (edits.props[id] && edits.props[id].target !== undefined);
@@ -2139,7 +1998,6 @@
     });
   }
 
-  // Added elements are built from edits.nodes and kept while their entry is there, so their layout stays put.
   var addedById = {}, titleIndex = {};
   var RANK = { "class": 0, component: 1, container: 2, external: 3, actor: 3, system: 4 };
   function detachAdded(n) {
@@ -2176,7 +2034,6 @@
         return false;
       });
     }
-    // Deleted elements stay in the model, marked gone with everything inside them.
     allNodes().forEach(function (n) { n._gone = undefined; });
     function gone(n) { if (n._gone === undefined) n._gone = !!edits.removed[n.id] || (n.parent ? gone(n.parent) : false); return n._gone; }
     allNodes().forEach(gone);
@@ -2185,7 +2042,6 @@
     var k = (edits.props[n.id] || {}).kind || n._orig.kind;
     if (k !== n.kind) { n.kind = k; n._relayout = true; n._mc = null; }
   }
-  // Lifeline participants are named by title: a class first, then a component, container, system or actor.
   function buildTitleIndex() {
     titleIndex = {};
     allNodes().forEach(function (n) {
@@ -2250,8 +2106,6 @@
     collectPending();
   }
 
-  // A box that can hold others but has nothing inside yet gets an empty diagram to put things in.
-  // Its size in diagram units sets how large new things inside look: a class's methods fill its width.
   var INSIDE = { "class": { w: 290, h: 200 }, other: { w: 640, h: 400 } };
   function giveInside(n, b) {
     var m = measure(n, b.w), size = INSIDE[n.kind] || INSIDE.other, s0 = (b.w - 2 * S.pad) / size.w;
@@ -2260,8 +2114,6 @@
     b.h = Math.max(b.h || 0, b.oy + size.h * s0 + S.pad);
     b.auto = autoOf(n, b);
   }
-  // A layout for an added element, or one whose kind or lifelines changed. A box that keeps its kind of
-  // contents keeps its diagram.
   function layoutFresh(n, l) {
     var old = n.L[l], b = {}, pb = n.parent.L[l];
     if (!pb.content) giveInside(n.parent, pb);
@@ -2274,20 +2126,15 @@
     if (!b.auto) b.auto = autoOf(n, b);
     n.L[l] = b;
   }
-  // The inside of a box, in its diagram units: where its children may go.
   function areaOf(p, l) {
     if (p.kind === "world") return null;
     var b = p.L[l], top = topOf(p, b);
     return { x0: (S.pad - b.ox) / b.s, y0: (top + 2 - b.oy) / b.s, x1: (b.w - S.pad - b.ox) / b.s, y1: (b.h - S.pad - b.oy) / b.s };
   }
-  // A box of size b at (x, y), kept inside area a when there is one.
   function clampInto(a, b, x, y) {
     return a ? { x: clamp(x, a.x0, Math.max(a.x0, a.x1 - b.w)), y: clamp(y, a.y0, Math.max(a.y0, a.y1 - b.h)) } : { x: x, y: y };
   }
-  // A box's place saved by hand, if it has one.
   function savedPos(l, id) { var o = edits.boxes[l][id]; return o && o.x != null ? { x: o.x, y: o.y } : null; }
-  // Where an element goes when it has no place of its own, or when the place asked for (want) is taken:
-  // the free spot inside its parent nearest to that place (the top left by default), else below the rest.
   function freeSpot(p, k, l, want) {
     var c = p.L[l].content, kb = k.L[l], g = 14, rects = [];
     kids(p, l).forEach(function (o) {
@@ -2303,7 +2150,6 @@
     var e = rects.reduce(function (e, r) {
       return { x0: Math.min(e.x0, r.x), y0: Math.min(e.y0, r.y), x1: Math.max(e.x1, r.x + r.w), y1: Math.max(e.y1, r.y + r.h) };
     }, { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
-    // The context has no edge: look around everything there, with room for the new box on every side.
     var box = a || { x0: e.x0 - kb.w - 4 * g, y0: e.y0 - kb.h - 4 * g, x1: e.x1 + kb.w + 4 * g, y1: e.y1 + kb.h + 4 * g };
     var aim = want || { x: box.x0, y: box.y0 }, best = null, bestD = Infinity, step = Math.max(6, (box.x1 - box.x0) / 40);
     for (var y = box.y0 + g; y + kb.h <= box.y1 - g; y += step) {
@@ -2326,7 +2172,6 @@
     rebuildIndex();
     ["s", "b"].forEach(function (l) {
       if (!laidOut[l]) return;
-      // Added elements and steps whose lifelines changed get a layout of their own, parents first.
       allNodes().forEach(function (n) {
         if (!n._gone && inLens(n, l) && n.parent && n.parent.L[l] && (!n.L[l] || n._relayout)) layoutFresh(n, l);
       });
@@ -2347,7 +2192,6 @@
     if (ready) { computeLevels(); buildRuler(); schedule(); }
   }
 
-  // After one box changed: its place, its own fit and its parents' fit, then world positions.
   function refreshNode(n) {
     ["s", "b"].forEach(function (l) {
       if (!laidOut[l] || !inLens(n, l) || !n.L[l]) return;
@@ -2361,9 +2205,6 @@
     schedule();
   }
 
-  // ------------------------------------------------------------------ arrows after edits
-
-  // An arrow's note as drawn: reworded by hand, or as in the model.
   function noteOf(r) { var o = edits.notes[r.key]; return typeof o === "string" ? o : r.e.label || ""; }
   function edgeKey(e) { return e.id || e.from + ">" + e.to + (e.label ? "|" + e.label : ""); }
   function kidRect(c, id) { var p = c.pos[id], k = byId[id].L[lens]; return { x: p.x, y: p.y, w: k.w, h: k.h }; }
@@ -2373,7 +2214,6 @@
     if (!ap || !k.auto) return true;
     return p.x !== ap.x || p.y !== ap.y || k.w !== k.auto.w || k.h !== k.auto.h;
   }
-  // The arrows of a diagram as drawn now: bent by hand, re-routed around moved boxes, or as laid out.
   function routesOf(n) {
     var key = lens + "|" + n.id;
     if (routeCache[key]) return routeCache[key];
@@ -2394,22 +2234,18 @@
       return { e: r.e, pts: [anchorFor(A, pts[0])].concat(pts, [anchorFor(B, pts[pts.length - 1])]), label: null, key: k, bends: bp };
     }));
   }
-  // Where an arrow meets a box, given its nearest bend: straight onto the facing side when the bend is
-  // level with the box, otherwise on the line towards the box's centre.
   function anchorFor(R, p) {
     var inX = p.x >= R.x && p.x <= R.x + R.w, inY = p.y >= R.y && p.y <= R.y + R.h;
     if (inX && !inY) return { x: p.x, y: p.y < R.y ? R.y : R.y + R.h };
     if (inY && !inX) return { x: p.x < R.x ? R.x : R.x + R.w, y: p.y };
     return edgePoint(R, p);
   }
-  // Where the line from a box's centre towards p leaves the box.
   function edgePoint(R, p) {
     var c = center(R), dx = p.x - c.x, dy = p.y - c.y;
     if (!dx && !dy) return { x: c.x, y: R.y };
     var k = Math.min(dx ? R.w / 2 / Math.abs(dx) : Infinity, dy ? R.h / 2 / Math.abs(dy) : Infinity);
     return { x: c.x + dx * k, y: c.y + dy * k };
   }
-  // A plain orthogonal route between two boxes: straight where they overlap, otherwise one elbow.
   function autoRoute(A, B) {
     var a = center(A), b = center(B);
     var gapY = b.y > a.y ? B.y - (A.y + A.h) : A.y - (B.y + B.h), gapX = b.x > a.x ? B.x - (A.x + A.w) : A.x - (B.x + B.w);
@@ -2428,19 +2264,14 @@
     return [{ x: sx, y: a.y }, { x: mx, y: a.y }, { x: mx, y: b.y }, { x: ex, y: b.y }];
   }
 
-  // ------------------------------------------------------------------ edit mode
-
-  // savedJSON: the latest saved edits, kept current while editing too. editBase: the edits when Edit was pressed.
   var editing = false, savedJSON = JSON.stringify(edits), editBase = savedJSON, undoStack = [], redoStack = [];
   var drag = null, dragEndedAt = 0, hoverEdgeKey = null, selEdge = null, edgeHits = [], textBefore = null, textArmed = false;
   var nudgeBefore = null, nudgeTimer = null;
   var editBtn = document.getElementById("edit"), editBar = document.getElementById("edit-bar"), editNote = document.getElementById("ed-note");
   var HINT = keyLabel("Add from the row below. Drag boxes, handles and arrows; ⌫ deletes the selection.");
   var LOCAL_KEY = STORE_ID + "-edits";
-  // save(data) writes the whole layout; latest() reads what is saved now, which may be newer than this page's copy.
   var store = { kind: "none", loaded: false, canWrite: null, save: null, latest: null, note: "" };
 
-  // Saved edits arriving: from the shared store (live, also other people's saves), this browser, or its other tabs.
   function incoming(data) {
     var clean = EDITS.clean(data, EDIT_RULES);
     savedJSON = JSON.stringify(clean);
@@ -2450,9 +2281,6 @@
     if (ready) renderPanel();
   }
 
-  // Where saved edits come from: inside a Claude artifact its shared database; served by serve.py the map
-  // folder's edits.json; anywhere else this browser's storage. Edits built into the page (edits.json at build
-  // time) are the start when nothing is saved yet.
   async function fileStore() {
     if (location.protocol.indexOf("http") !== 0) return null;
     try {
@@ -2502,7 +2330,6 @@
       };
       store.latest = fetchSaved;
       incoming(file.first || BUILT_EDITS);
-      // A save made elsewhere (another tab, a /zooschem command) shows when the page is looked at again.
       document.addEventListener("visibilitychange", function () {
         if (!document.hidden) fetchSaved().then(function (d) { if (d && JSON.stringify(EDITS.clean(d, EDIT_RULES)) !== savedJSON) incoming(d); }, function () {});
       });
@@ -2520,7 +2347,6 @@
         });
       };
       store.latest = function () { return Promise.resolve(read()); };
-      // A save in another tab of this browser shows here too.
       window.addEventListener("storage", function (ev) { if (ev.key === LOCAL_KEY) incoming(read()); });
     }
     updateEditButton();
@@ -2545,7 +2371,6 @@
     redoStack = [];
     updateEditBar();
   }
-  // Runs a change to the edits as one undo step.
   function undoable(change) { var before = JSON.stringify(edits); change(); pushUndo(before); }
   function restoreEdits(json) { edits = JSON.parse(json); applyEdits(); renderPanel(); renderPalette(); updateEditBar(); }
   function undo() { if (undoStack.length) { redoStack.push(JSON.stringify(edits)); restoreEdits(undoStack.pop()); } }
@@ -2571,8 +2396,6 @@
     if (JSON.stringify(edits) !== savedJSON) { edits = JSON.parse(savedJSON); applyEdits(); }
     updateEditButton(); renderPanel(); schedule();
   }
-  // Save puts this page's changes since Edit on top of what is saved now, so a save made meanwhile in another
-  // tab or on another device stays. Where both changed the same thing, this page's change wins.
   async function saveEdits() {
     var body = JSON.stringify(edits);
     if (body === editBase) return exitEdit();
@@ -2592,7 +2415,6 @@
       editNote.textContent = "Couldn't save (" + (e && (e.code || e.message) || "unknown error") + "). Your edits are still here.";
     }
   }
-  // The diagram in view: the deepest box around the centre of the screen whose inside can be edited.
   function diagramInView() {
     for (var n = focus || MODEL; n; n = n.parent) if (n.L[lens] && n.L[lens].content && !n.seq) return n;
     return MODEL;
@@ -2608,19 +2430,13 @@
     applyEdits();
     renderPanel();
   }
-  // Puts one thing back to its automatic layout: a box's place and size ("boxes"), an arrow's bends or its note's place.
   function dropEdit(part, key) {
     undoable(function () { delete edits[part][lens][key]; });
     applyEdits();
     renderPanel();
   }
 
-  // ------------------------------------------------------------------ adding and deleting
-  // The bar offers what fits inside the diagram in view and inside the selected box. A kind is placed where
-  // you click: inside the deepest box there that takes it. An arrow joins two boxes of the same diagram.
-
   var addEl = document.getElementById("ed-add"), placing = null;
-  // The diagram in view, then the selected box's own diagram (to add next to it) and the selected box itself.
   function addGroups() {
     var g = [], dv = diagramInView();
     [dv, selected && selected.parent, selected].forEach(function (n) {
@@ -2681,7 +2497,6 @@
     undoable(function () {
       edits.nodes[id] = d;
       applyEdits();
-      // Centred where it was clicked, inside the box, moved to the nearest free spot.
       var n = byId[id], b = n && n.L[lens];
       if (!b || !pt) return;
       setBox(n, freeSpot(into, n, lens, clampInto(areaOf(into, lens), b, pt.x - b.w / 2, pt.y - b.h / 2)));
@@ -2698,7 +2513,6 @@
       editNote.textContent = "Now click the box it points to. Esc stops.";
       return schedule();
     }
-    // The two ends are the boxes, one inside each, that sit side by side in the same diagram.
     var pa = pathOf(placing.from), pb = pathOf(n), i = 0;
     while (i < pa.length && i < pb.length && pa[i] === pb[i]) i++;
     if (i >= pa.length || i >= pb.length) {
@@ -2710,7 +2524,6 @@
   function createArrow(owner, a, b) {
     var id = "u-arrow-" + uid(), d = { owner: owner.id, from: a.id, to: b.id, label: "" };
     d.type = owner.kind === "machine" ? "transition" : owner.kind === "flow" || (owner.kind === "component" && lens === "b") ? "flow" : "use";
-    // Arrows in the context and the system show in both lenses, like the boxes there.
     if (owner.kind !== "world" && owner.kind !== "system" && !owner.only) d.lens = lens;
     stopPlacing();
     undoable(function () { edits.edges[id] = d; });
@@ -2725,7 +2538,6 @@
     delete edits.notes[key];
     delete edits.props[key];
   }
-  // An added element leaves no trace: its entry, its edits, what was added inside it and the arrows to it.
   function removeAdded(id) {
     Object.keys(edits.nodes).forEach(function (k) { if (edits.nodes[k] && edits.nodes[k].parent === id) removeAdded(k); });
     delete edits.nodes[id];
@@ -2762,7 +2574,6 @@
     renderPanel();
   }
 
-  // Property edits from the card. Colors only repaint; the rest can change sizes, so the layout follows.
   function setProp(n, field, v) {
     var p = edits.props[n.id] || {}, o = n._orig, same;
     if (field === "attrs") same = JSON.stringify(v) === JSON.stringify(o.attrs || []);
@@ -2771,7 +2582,6 @@
     else same = v === (o[field] == null ? "" : o[field]);
     if (same || v == null) delete p[field]; else p[field] = v;
     if (field === "kind" && v === "ref" && !(n.target && byId[n.target])) p.target = defaultTarget(n);
-    // A label that names the kind follows the kind.
     if (field === "kind" && n.sub && n.sub === KIND_LABEL[n.kind] && TYPE_LABELED[v]) {
       if (KIND_LABEL[v] === (o.sub == null ? "" : o.sub)) delete p.sub; else p.sub = KIND_LABEL[v];
     }
@@ -2826,8 +2636,6 @@
     }
   }
 
-  // ------------------------------------------------------------------ edit gestures
-
   var DIRS = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
   var CURSOR = { n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize", ne: "nesw-resize", sw: "nesw-resize", nw: "nwse-resize", se: "nwse-resize" };
   function local(ev) { var r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
@@ -2848,7 +2656,6 @@
     return -1;
   }
 
-  // What a press at this point would grab: a handle of the selected box, a bend, an arrow, or a box.
   function editTargetAt(px, py) {
     var i, j;
     if (resizable(selected) && onScreen(selected)) {
@@ -2858,7 +2665,6 @@
         for (i = 0; i < hs.length; i++) if (Math.abs(px - hs[i].x) <= 6 && Math.abs(py - hs[i].y) <= 6) return { kind: "resize", node: selected, dir: hs[i].d };
       }
     }
-    // A note is drawn over the arrow and its joints, so a press inside it takes the note.
     for (j = edgeHits.length - 1; j >= 0; j--) {
       var nr = edgeHits[j].note;
       if (nr && px >= nr.x && px <= nr.x + nr.w && py >= nr.y && py <= nr.y + nr.h) {
@@ -2880,8 +2686,6 @@
       var seg = nearSegment(edgeHits[j].sp, px, py, 5);
       if (seg >= 0) return { kind: "edge", edge: edgeHits[j], seg: seg };
     }
-    // A box is grabbed only near its border (Map settings: grab), or anywhere when it is small. Further inside,
-    // a press moves the map, so a box that fills the screen never stands in the way.
     var h = hitAt(px, py, true), g = settingOf("grab");
     for (var n = h && h.n; n && n.parent; n = n.parent) {
       if (!onScreen(n)) continue;
@@ -2901,7 +2705,6 @@
     if (Object.keys(o).length) all[n.id] = o; else delete all[n.id];
   }
   function moveBy(d, dx, dy) { setBox(d.node, clampInto(d.area, d.node.L[lens], d.start.x + dx, d.start.y + dy)); }
-  // Resizing keeps a box's children where they are on screen and inside the box, and the box inside its parent.
   function resizeBy(d, dx, dy) {
     var n = d.node, dir = d.dir, s0 = d.start, a = d.area, k = d.kids;
     var w = s0.w + (/e/.test(dir) ? dx : /w/.test(dir) ? -dx : 0), h = s0.h + (/s/.test(dir) ? dy : /n/.test(dir) ? -dy : 0);
@@ -2922,8 +2725,6 @@
     if (k) { patch.ox = s0.ox + (s0.x - x); patch.oy = s0.oy + (s0.y - y); }
     setBox(n, patch);
   }
-  // Arrow geometry while editing. SNAP is how close, in screen pixels, a dragged run or bend has to come
-  // to its neighbours' line to jump onto it; JOIN is under a pixel: points closer or straighter than that are one.
   var SNAP = 8, JOIN = 0.75;
   function routeByKey(n, key) { return routesOf(n).filter(function (x) { return x.key === key; })[0]; }
   function screenUnit(n) { return n.L[lens].csc * t.k; }
@@ -2934,12 +2735,10 @@
     return len > 0 && Math.abs((q.x - p.x) * (s.y - p.y) - (q.y - p.y) * (s.x - p.x)) / len < eps &&
       (q.x - p.x) * (s.x - q.x) + (q.y - p.y) * (s.y - q.y) >= 0;
   }
-  // A joint worth a handle: where the arrow really turns.
   function isCorner(pts, i, eps) {
     var a = pts[i - 1], b = pts[i], c = pts[i + 1];
     return Math.hypot(b.x - a.x, b.y - a.y) >= eps && Math.hypot(c.x - b.x, c.y - b.y) >= eps && !collinear(a, b, c, eps);
   }
-  // The straight line an arrow's segment lies on: the points lo..hi share x (axis "x") or y (axis "y").
   function runAt(pts, seg, eps) {
     var a = pts[seg], b = pts[seg + 1], axis = Math.abs(a.x - b.x) < eps ? "x" : Math.abs(a.y - b.y) < eps ? "y" : null;
     if (!axis) return null;
@@ -2948,7 +2747,6 @@
     while (hi < pts.length - 1 && Math.abs(pts[hi + 1][axis] - v) < eps) hi++;
     return { axis: axis, lo: lo, hi: hi };
   }
-  // The middle of each straight run long enough to grab, on screen: where a new corner can be pulled out.
   function midHandles(sp) {
     var out = [];
     for (var s = 0; s < sp.length - 1; s++) {
@@ -2960,15 +2758,10 @@
     }
     return out;
   }
-  // Grabbing an arrow turns its corners into bends. A straight run then slides sideways as a whole (a straight
-  // arrow without bends gets one to slide by), and the dot in its middle becomes a new bend dragged freely; a
-  // slanted segment gets a new bend where it was grabbed.
   function startBend(tg) {
     var n = tg.edge.n, pts = routeByKey(n, tg.edge.key).pts, c = n.L[lens].content;
     var bends = pts.slice(1, -1).map(function (p) { return [p.x, p.y]; });
     var run = runAt(pts, tg.seg, JOIN / screenUnit(n));
-    // A run that ends on a box gets a short fixed lead there (about 20 px), so the arrow keeps leaving the box
-    // where it did: a lone bend level with the box would pull the arrow's end along and only slide it.
     if (run && tg.kind === "mid") {
       var a = pts[run.lo], b = pts[run.hi], len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       var ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, lead = Math.min(len / 4, 20 / screenUnit(n)), inner = [];
@@ -2988,7 +2781,6 @@
         bends.splice(tg.seg, 0, [(a.x + b.x) / 2, (a.y + b.y) / 2]);
         idx = [tg.seg];
       }
-      // It snaps to the line of the points just beyond it, or, where it reaches a box, to the box's centre.
       var snaps = [
         run.lo > 0 ? pts[run.lo - 1][key] : center(kidRect(c, tg.edge.e.from))[key],
         run.hi < pts.length - 1 ? pts[run.hi + 1][key] : center(kidRect(c, tg.edge.e.to))[key]
@@ -3021,7 +2813,6 @@
     }
     return pts[0];
   }
-  // The place along an arrow nearest to q, and how far q is to its side.
   function placeOnRoute(pts, q) {
     var ls = segLengths(pts), total = ls.reduce(function (a, b) { return a + b; }, 0) || 1, best = null, run = 0;
     for (var i = 0; i < ls.length; i++) {
@@ -3033,7 +2824,6 @@
     }
     return best;
   }
-  // A dragged note follows the pointer along its arrow; it moves only a little aside and snaps back onto the line.
   function noteTo(tg, p) {
     var n = tg.edge.n, u = screenUnit(n), pts = routeByKey(n, tg.edge.key).pts;
     var place = placeOnRoute(pts, toContent(n, p.x - tg.grab.x, p.y - tg.grab.y));
@@ -3047,7 +2837,6 @@
     targets.forEach(function (s) { if (Math.abs(v - s) < gap) { gap = Math.abs(v - s); best = s; } });
     return best;
   }
-  // A dragged bend snaps into line with its neighbours, so straight runs are easy to make.
   function bendTo(tg, p) {
     var n = tg.edge.n, c = n.L[lens].content, arr = edits.bends[lens][tg.edge.key], i = tg.index;
     var q = toContent(n, p.x, p.y), snap = SNAP / screenUnit(n);
@@ -3066,8 +2855,6 @@
     routeCache = {};
     schedule();
   }
-  // After an arrow was dragged: joints that sit on top of each other or in a straight line go away.
-  // One joint stays if the whole arrow is straight, to keep it where it was put; it shows no handle.
   function simplifyBends(n, key) {
     var arr = edits.bends[lens][key], eps = JOIN / screenUnit(n);
     while (arr && arr.length > 1) {
@@ -3088,7 +2875,6 @@
     nudgeTimer = setTimeout(function () { pushUndo(nudgeBefore); nudgeBefore = null; applyEdits(); }, 600);
   }
 
-  // A dashed frame around a box on screen; the dash stays set for what is drawn next.
   function dashedFrame(r, lw) {
     ctx.globalAlpha = 1;
     ctx.setLineDash([4, 3]);
@@ -3178,8 +2964,6 @@
     if (editing && JSON.stringify(edits) !== editBase) { ev.preventDefault(); ev.returnValue = ""; }
   });
 
-  // The panel's text fields edit the selected box's title and description, live.
-  // A field's edits are one undo step from when it is entered until another field is.
   function armField(ev) {
     if (ev.target.closest("[data-edit],[data-note],[data-prop],[data-eprop],[data-f],[data-setting],[data-change]")) { textBefore = JSON.stringify(edits); textArmed = false; }
   }
@@ -3223,7 +3007,6 @@
       if (key === "mouseBack" || key === "mouseForward") {
         var other = key === "mouseBack" ? "mouseForward" : "mouseBack";
         val = +val;
-        // One button never does both: taking the other action's button sets that one to none.
         if (val && settingOf(other) === val) { setSetting(other, 0); panel.querySelector('[data-setting="' + other + '"]').value = "0"; }
       }
       setSetting(key, val);
@@ -3241,8 +3024,6 @@
     selected = null; selEdge = null; settingsOpen = !settingsOpen;
     renderPanel(); schedule();
   });
-
-  // ------------------------------------------------------------------ input on the canvas
 
   canvas.addEventListener("click", function (ev) {
     var p = local(ev);
@@ -3314,9 +3095,6 @@
     pointer = null;
     if (hovered || hoverKey || hoverEdgeKey) { hovered = null; hoverKey = null; hoverEdgeKey = null; schedule(); }
   });
-  // Pressing on the minimap centres the view there at once, and dragging keeps moving it: the zoom stays as it is,
-  // with no flight (a flight to a far place would zoom out and back in). The minimap holds still until the pointer
-  // is let go, or it would move under the pointer with every step and the view would run away.
   function miniPan(ev) {
     var r = mini.getBoundingClientRect(), mm = mini._map;
     if (!mm) return;
@@ -3334,7 +3112,6 @@
   mini.addEventListener("lostpointercapture", function () { mini._hold = null; schedule(); });
   document.addEventListener("keydown", function (ev) {
     if (ev.target.closest && ev.target.closest("input, textarea, select")) return;
-    // The browsers' own Back and Forward keys, which many mouse utilities send for the side buttons.
     if ((ev.metaKey && ev.key === "[") || (ev.altKey && ev.key === "ArrowLeft")) { ev.preventDefault(); goBack(); return; }
     if ((ev.metaKey && ev.key === "]") || (ev.altKey && ev.key === "ArrowRight")) { ev.preventDefault(); goForward(); return; }
     var digit = /^(?:Digit|Numpad)([1-9])$/.exec(ev.code);
@@ -3365,7 +3142,7 @@
         return;
       }
     }
-    if (ev.ctrlKey || ev.metaKey) return; // ⌃0, ⌘− or Ctrl+− belong to the browser, not to Fit or zoom
+    if (ev.ctrlKey || ev.metaKey) return;
     if (ev.key === "/") { ev.preventDefault(); search.focus(); }
     else if (ev.key === "Escape") { if (helpEl.hidden === false) toggleHelp(false); else if (selected) select(null); else goUp(); }
     else if (ev.key === "Backspace") { ev.preventDefault(); goBack(); }
@@ -3379,8 +3156,6 @@
   var helpEl = document.getElementById("help"), helpBtn = document.getElementById("help-btn");
   function toggleHelp(open) { helpEl.hidden = !open; helpBtn.setAttribute("aria-expanded", String(open)); }
   helpBtn.addEventListener("click", function () { toggleHelp(helpEl.hidden); });
-
-  // ------------------------------------------------------------------ size and theme
 
   function sizeCanvas() {
     var r = stage.getBoundingClientRect();
@@ -3402,8 +3177,6 @@
   if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeChanged);
   new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-  // ------------------------------------------------------------------ start
-
   var status = document.getElementById("status");
   function fail(msg) { status.hidden = false; status.textContent = msg; }
 
@@ -3419,7 +3192,7 @@
         Promise.all([document.fonts.load(fnt("title", 16)), document.fonts.load(fnt("body", 12)), document.fonts.load(fnt("mono", 12)), document.fonts.load(fnt("bold", 12))]),
         new Promise(function (r) { setTimeout(r, 2500); })
       ]);
-    } catch (e) { /* fall back to system fonts */ }
+    } catch (e) { }
     try {
       await layoutLens(lens);
     } catch (e) {
@@ -3458,6 +3231,7 @@
       editTarget: function (x, y) { var tg = editTargetAt(x, y); return tg ? { kind: tg.kind, node: tg.node && tg.node.id } : null; },
       settingsOpen: function () { return settingsOpen; },
       flyTo: function (id, instant) { flyTo(byId[id], instant); }, setLens: function (l) { withLens(l); }, select: function (id) { select(byId[id]); },
+      goLevel: function (d, instant) { goLevel(d, instant); },
       jump: function (id) { jump(byId[id]); }, back: goBack, marks: function () { return JSON.parse(JSON.stringify(marks)); }, trail: function () { return trail.length; },
       forward: goForward, ahead: function () { return ahead.length; }, usesHistory: function () { return useHistory; }, mouse: function () { return { back: settingOf("mouseBack"), forward: settingOf("mouseForward") }; },
       editing: function () { return editing; }, edits: function () { return JSON.parse(JSON.stringify(edits)); },

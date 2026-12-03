@@ -1,9 +1,3 @@
-# ZooSchem build: python3 build.py [<map dir>] [--out <dir>]   (map dir default: docs/architecture-map/ in the current project)
-# The map dir holds zooschem.json and the model it names: flat JSON files ("model", as /zooschem:get writes
-# them), scripts ("scripts", by default model.js), or both; and maybe edits.json (the saved edits and answers,
-# which serve.py writes). Writes <id>.html (the page body, for publishing) and preview.html
-# (a full document, also for opening from disk) into --out, or the map dir. The page is self-contained: d3, ELK
-# and the fonts come from vendor/, so it works offline.
 import argparse
 import base64
 import html
@@ -211,7 +205,6 @@ def render(map_dir):
     config = json.loads(read(os.path.join(map_dir, "zooschem.json")))
     map_id = config.get("id", "zooschem")
     assert re.fullmatch(r"[a-z0-9-]+", map_id), "id: lowercase letters, digits and dashes only"
-    # The model: flat JSON files ("model"), then scripts that may add to it (by default model.js, if no "model").
     files = model_files(config)
     scripts = ["window.ZOOSCHEM_MODEL = " + script_json(load_model(map_dir, files)) + ";"] if files else []
     scripts += [read(os.path.join(map_dir, s)) for s in config.get("scripts", [] if files else ["model.js"])]
@@ -220,7 +213,6 @@ def render(map_dir):
     code, files, anchors, url = source_links(map_dir, source)
 
     public = {k: v for k, v in config.items() if k not in ("scripts", "model")}
-    # Documents the map cites (a node's doc): their url takes {path}, and {root} becomes the docs folder's path.
     docs = config.get("docs") or {}
     if docs.get("url"):
         docs_root = os.path.normpath(os.path.join(map_dir, docs.get("root", ".")))
@@ -228,7 +220,6 @@ def render(map_dir):
     if "source" in public:
         public["source"] = {k: v for k, v in source.items() if k in ("name", "exists", "missing")}
         public["source"]["url"] = url
-    # Saved edits travel with the page, so a published page shows the layout; a page's own store wins over them.
     edits_path = os.path.join(map_dir, "edits.json")
     edits = json.loads(read(edits_path)) if os.path.exists(edits_path) else None
 

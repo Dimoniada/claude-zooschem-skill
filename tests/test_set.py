@@ -1,5 +1,3 @@
-# Tests for /zooschem:set's scripts: changes.py, absorb.py and safety.py, on a small project made for each test.
-#   python3 tests/test_set.py
 import json
 import os
 import subprocess
