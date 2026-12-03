@@ -1,0 +1,73 @@
+@startuml
+!include <C4/C4_Component>
+title API components
+Container_Boundary(api, "API") {
+  Component(orders, "Orders", "Spring MVC", "Checkout and order history")
+  Component(payments, "Payments", "Spring", "Talks to the payment provider")
+}
+Rel(orders, payments, "charges through")
+Rel(payments, pay, "REST")
+LAYOUT_WITH_LEGEND()
+@enduml
+
+@startuml
+title Charge a card
+start
+:Load the order;
+if (Already paid?) then (yes)
+  :Return the receipt;
+  stop
+else (no)
+endif
+while (Attempts left?) is (yes)
+  :Call the provider;
+  if (Declined?) then (yes)
+    :Wait a second;
+  else (no)
+    :Record the charge;
+    stop
+  endif
+endwhile (no)
+:Mark as failed;
+stop
+@enduml
+
+@startuml
+title Refund
+actor Customer
+participant "Payments" as P
+participant PaymentGateway as G
+database Database as DB
+Customer -> P : refund(orderId)
+P -> G : refund(chargeId)
+G --> P : ok
+P -> DB : save(refund)
+P <- DB : saved
+@enduml
+
+@startuml
+title Payment states
+[*] --> Pending
+Pending -> Charged : provider ok
+Pending --> Failed : declined 3 times
+Charged --> Refunded : refund
+state Refunded : money returned
+Failed --> [*]
+@enduml
+
+@startuml
+title Payment classes
+package payments {
+  interface PaymentGateway {
+    +charge(amount: Money): Charge
+    +refund(chargeId: String)
+  }
+  class StripeGateway
+  class Charge {
+    -id: String
+    -amount: Money
+  }
+}
+StripeGateway ..|> PaymentGateway
+PaymentGateway --> Charge : returns
+@enduml
