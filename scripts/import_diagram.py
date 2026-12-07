@@ -31,7 +31,7 @@ def unquote(s):
 
 def diagrams(path):
     """(language, line number of the first line, lines, the Markdown heading above it) for each diagram in a file."""
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         text = f.read().split("\n")
     ext, out = os.path.splitext(path)[1].lower(), []
     if ext in (".md", ".markdown"):
@@ -604,7 +604,7 @@ def main():
     stem = os.path.splitext(os.path.basename(o.diagram))[0]
     out_name = "imported-%s.json" % slug(stem)
     if os.path.exists(config_path):
-        with open(config_path, encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8-sig") as f:
             config = json.load(f)
         if config.get("scripts") and not config.get("model"):
             sys.exit("import: this map's model is a script (%s); import adds JSON model files" % ", ".join(config["scripts"]))

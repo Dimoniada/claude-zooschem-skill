@@ -21,7 +21,7 @@ def changes_in(map_dir):
     for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
         path = os.path.join(base, name, "manifest.json")
         if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
+            with open(path, encoding="utf-8-sig") as f:
                 out.append((name, json.load(f)))
     return out
 
@@ -39,7 +39,7 @@ def digest(path):
 
 
 def map_files(map_dir):
-    with open(os.path.join(map_dir, "zooschem.json"), encoding="utf-8") as f:
+    with open(os.path.join(map_dir, "zooschem.json"), encoding="utf-8-sig") as f:
         config = json.load(f)
     return [os.path.join(map_dir, n) for n in ["zooschem.json", "edits.json"] + build.model_files(config)]
 
