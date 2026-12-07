@@ -1,8 +1,10 @@
 import argparse
 import errno
+import http.client
 import http.server
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -17,21 +19,61 @@ import build  # noqa: E402
 MAX_EDITS = 4 * 1024 * 1024
 FIRST_PORT, PORT_TRIES = 8770, 20
 INFO, STOP = "/.zooschem/server", "/.zooschem/stop"
+WINDOWS = os.name == "nt"
+TAKEN = (errno.EADDRINUSE, errno.EACCES)
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+class Server(http.server.ThreadingHTTPServer):
+    """On Windows SO_REUSEADDR lets a second socket bind a port that is already listening, so a map server claims its
+    port with SO_EXCLUSIVEADDRUSE there instead."""
+    allow_reuse_address = not WINDOWS
+
+    def server_bind(self):
+        if WINDOWS:
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def same_folder(a, b):
-    return os.path.realpath(a) == os.path.realpath(b)
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+def unused(port):
+    """True when no socket holds <port> for 127.0.0.1: neither on 127.0.0.1 itself nor on 0.0.0.0 or a dual-stack ::.
+    Asked of the OS by binding, because on Windows a refused connection to localhost takes about 2 s, and because
+    there a socket on 127.0.0.1 and one on a wildcard address don't block each other."""
+    for family, host in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET, "0.0.0.0"), (socket.AF_INET6, "::")):
+        try:
+            s = socket.socket(family)
+        except OSError:
+            continue
+        try:
+            if family == socket.AF_INET6:
+                s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            s.bind((host, port))
+        except OSError as e:
+            if e.errno in TAKEN:
+                return False
+        finally:
+            s.close()
+    return True
 
 
 def probe(port):
     """What listens on 127.0.0.1:<port>: ("free", None), ("map", its info) for a ZooSchem map server, or ("other", None)."""
+    if unused(port):
+        return "free", None
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}{INFO}", timeout=1) as r:
+        with LOCAL.open(f"http://127.0.0.1:{port}{INFO}", timeout=1) as r:
             info = json.loads(r.read().decode("utf-8"))
             return ("map", info) if isinstance(info, dict) and info.get("map") else ("other", None)
     except urllib.error.HTTPError:
         return "other", None
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
         return ("free", None) if isinstance(getattr(e, "reason", e), ConnectionRefusedError) else ("other", None)
 
 
@@ -49,7 +91,7 @@ def stop(info):
     """Asks a map server to stop, then waits (up to 5 s) until its port is free. True when it is."""
     req = urllib.request.Request(f"http://127.0.0.1:{info['port']}{STOP}", data=b"", method="POST", headers={"X-ZooSchem": "1"})
     try:
-        urllib.request.urlopen(req, timeout=2).close()
+        LOCAL.open(req, timeout=2).close()
     except (urllib.error.URLError, OSError):
         pass
     for _ in range(50):
@@ -172,6 +214,7 @@ def stop_servers(url, current):
 
 
 def main():
+    build.utf8_output()
     parser = argparse.ArgumentParser(description="Serve a ZooSchem map and keep its edits in the map folder; list or stop map servers.")
     build.add_map_argument(parser)
     parser.add_argument("--port", type=int, default=FIRST_PORT, help=f"the first port to try (default {FIRST_PORT})")
@@ -198,9 +241,9 @@ def main():
             continue
         try:
             me = {"url": f"http://127.0.0.1:{port}/", "port": port, "pid": os.getpid(), "map": map_dir, "title": title}
-            server = http.server.ThreadingHTTPServer(("127.0.0.1", port), make_handler(map_dir, port, me))
+            server = Server(("127.0.0.1", port), make_handler(map_dir, port, me))
         except OSError as e:
-            if e.errno != errno.EADDRINUSE:
+            if e.errno not in TAKEN:
                 raise
             continue
         break
