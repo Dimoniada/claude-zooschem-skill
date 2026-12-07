@@ -1,17 +1,42 @@
 import argparse
 import base64
+import codecs
 import html
 import json
 import os
 import re
 import subprocess
 import sys
+import urllib.parse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 import languages  # noqa: E402
 
 DEFAULT_MAP = os.path.join("docs", "architecture-map")
+
+
+def utf8_output():
+    """Prints UTF-8. On Windows, output to a pipe (how Claude Code runs these tools) is otherwise in the ANSI code
+    page, which can't encode → or most titles and paths, and print() fails."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure") and codecs.lookup(stream.encoding).name != "utf-8":
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
+def relative(path, start):
+    """path relative to start, or None when they're on different Windows drives, where no relative path exists."""
+    try:
+        return os.path.relpath(path, start)
+    except ValueError:
+        return None
+
+
+def url_root(path):
+    """A folder as {root} in a link: absolute, with forward slashes and percent-encoded, and on Windows with a slash
+    before the drive (/C:/…), as file:// and vscode://file links need."""
+    path = os.path.abspath(path).replace(os.sep, "/")
+    return urllib.parse.quote(path if path.startswith("/") else "/" + path, safe="/:")
 
 
 def add_map_argument(parser, help_text="folder with zooschem.json"):
@@ -64,7 +89,7 @@ def source_links(map_dir, source):
     if source.get("root"):
         root = os.path.normpath(os.path.join(map_dir, source["root"]))
         code, files = languages.scan(root, source.get("include"), source.get("exclude"))
-        url = url.replace("{root}", root)
+        url = url.replace("{root}", url_root(root))
     elif source.get("file"):
         path = os.path.join(map_dir, source["file"])
         code = languages.scan_file(path)
@@ -216,7 +241,7 @@ def render(map_dir):
     docs = config.get("docs") or {}
     if docs.get("url"):
         docs_root = os.path.normpath(os.path.join(map_dir, docs.get("root", ".")))
-        public["docs"] = {"url": docs["url"].replace("{root}", docs_root)}
+        public["docs"] = {"url": docs["url"].replace("{root}", url_root(docs_root))}
     if "source" in public:
         public["source"] = {k: v for k, v in source.items() if k in ("name", "exists", "missing")}
         public["source"]["url"] = url
@@ -256,6 +281,7 @@ def document(page):
 
 
 def main():
+    utf8_output()
     parser = argparse.ArgumentParser(description="Build a ZooSchem map page.")
     add_map_argument(parser, "folder with zooschem.json and the map's scripts")
     parser.add_argument("--out", help="folder for the built pages (default: the map folder)")

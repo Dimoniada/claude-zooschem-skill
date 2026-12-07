@@ -8,7 +8,7 @@ argument-hint: "[map folder] [--dry-run] [--undo] [change numbers or ids…]"
 
 Makes the code match the changes the user made in a ZooSchem map. The viewer marks each with a ✎ badge and lists them in its Changes menu. `changes.py` lists the same ones, with what each was before and where its code is.
 
-**Tools.** `ZS` is the plugin root, two folders above this skill's base directory (`<base>/../..`); resolve it to an absolute path once.
+**Tools.** `ZS` is the plugin root, two folders above this skill's base directory (`<base>/../..`); resolve it to an absolute path once. On Windows, if `python3` isn't found or opens the Microsoft Store, run the same commands with `python` (or `py -3`).
 
 | Command | What it does |
 |---|---|

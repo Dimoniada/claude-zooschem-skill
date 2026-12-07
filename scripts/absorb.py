@@ -4,6 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from changes import Map, pending, seq_lines, drawn_key  # noqa: E402
+import build  # noqa: E402
 
 FIELDS = ("kind", "sub", "attrs", "target", "code")
 LAYOUT = ("boxes", "bends", "labels")
@@ -147,6 +148,7 @@ def absorb(m, ids):
 
 
 def main():
+    build.utf8_output()
     p = argparse.ArgumentParser(description="Fold changes made in the code into a ZooSchem map's model.")
     p.add_argument("map_dir")
     p.add_argument("ids", nargs="*", help="the changes made, by id (as changes.py lists them)")

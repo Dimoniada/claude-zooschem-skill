@@ -1,8 +1,11 @@
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -11,13 +14,25 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import serve  # noqa: E402
 
-PORT = 8785
-URL = f"http://127.0.0.1:{PORT}/"
+PORT, NEXT = 8785, 8786
+URL, NEXT_URL = f"http://127.0.0.1:{PORT}/", f"http://127.0.0.1:{NEXT}/"
 
 
-def run(*args):
-    p = subprocess.run([sys.executable, os.path.join(ROOT, "serve.py")] + list(args), capture_output=True, text=True, timeout=30)
+def run(*args, env=None):
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "serve.py")] + list(args), capture_output=True,
+                       encoding="utf-8", timeout=60, env=env)
     return p.returncode, p.stdout + p.stderr
+
+
+def answer_with_a_banner(holder):
+    """Plays a program on the port that isn't a web server: it greets its caller with a line that isn't HTTP."""
+    holder.settimeout(10)
+    try:
+        conn, _ = holder.accept()
+    except OSError:
+        return
+    with conn:
+        conn.sendall(b"SSH-2.0-not-http\r\n")
 
 
 def post_stop(headers):
@@ -30,8 +45,9 @@ def post_stop(headers):
 
 class Serve(unittest.TestCase):
     def setUp(self):
-        if serve.probe(PORT)[0] != "free":
-            self.skipTest(f"port {PORT} is taken")
+        for port in (PORT, NEXT):
+            if serve.probe(port)[0] != "free":
+                self.skipTest(f"port {port} is taken")
         self.tmp = tempfile.mkdtemp()
         self.map = os.path.join(self.tmp, "map")
         shutil.copytree(os.path.join(ROOT, "examples", "minimal"), self.map)
@@ -47,9 +63,34 @@ class Serve(unittest.TestCase):
 
     def start(self):
         p = subprocess.Popen([sys.executable, os.path.join(ROOT, "serve.py"), self.map, "--port", str(PORT)],
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
         self.procs.append(p)
         return p, p.stdout.readline()
+
+    def test_a_free_port_is_seen_at_once(self):
+        start = time.monotonic()
+        self.assertEqual(serve.probe(PORT), ("free", None))
+        self.assertLess(time.monotonic() - start, 0.5)
+
+    def test_a_port_another_program_holds_is_passed_over(self):
+        for host, listens in (("127.0.0.1", True), ("0.0.0.0", False)):
+            with self.subTest(held_on=host), socket.socket() as holder:
+                holder.bind((host, PORT))
+                if listens:
+                    holder.listen()
+                    threading.Thread(target=answer_with_a_banner, args=(holder,), daemon=True).start()
+                proc, line = self.start()
+                self.assertTrue(line.startswith(f"Serving at {NEXT_URL} (port {PORT} was taken)"), line)
+                proc.kill()
+                proc.wait()
+
+    def test_a_proxy_in_the_environment_is_not_used(self):
+        self.start()
+        env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "no_proxy")}
+        env["HTTP_PROXY"] = "http://127.0.0.1:9"
+        code, out = run("--list", self.map, env=env)
+        self.assertEqual(code, 0, out)
+        self.assertIn("* " + URL, out)
 
     def test_a_second_server_for_the_same_map_replaces_the_first(self):
         first, line = self.start()

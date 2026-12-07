@@ -97,7 +97,7 @@ def add(map_dir, paths):
 def text_of(path):
     if not path or not os.path.exists(path):
         return []
-    with open(path, encoding="utf-8", errors="replace") as f:
+    with open(path, encoding="utf-8", errors="replace", newline="") as f:
         return f.read().splitlines(keepends=True)
 
 
@@ -114,10 +114,13 @@ def finish(map_dir):
     name, manifest = open_change(map_dir)
     if not name:
         sys.exit("safety: no open change to finish")
-    root = os.path.commonpath([os.path.dirname(f["path"]) for f in manifest["files"]])
+    try:
+        root = os.path.commonpath([os.path.dirname(f["path"]) for f in manifest["files"]])
+    except ValueError:
+        root = None
     patch, changed = [], []
     for f in manifest["files"]:
-        rel = os.path.relpath(f["path"], root).replace(os.sep, "/")
+        rel = (os.path.relpath(f["path"], root) if root else f["path"]).replace(os.sep, "/")
         old = text_of(os.path.join(folder(map_dir), name, f["copy"]) if f["existed"] else None)
         new = text_of(f["path"])
         diff = list(difflib.unified_diff(old, new, "a/" + rel if f["existed"] else "/dev/null",
@@ -126,8 +129,8 @@ def finish(map_dir):
             changed.append(rel)
             patch += [line if line.endswith("\n") else line + "\n\\ No newline at end of file\n" for line in diff]
     path = os.path.abspath(os.path.join(folder(map_dir), name, "change.patch"))
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write("# ZooSchem change %s; paths are relative to %s\n" % (name, root))
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write("# ZooSchem change %s; %s\n" % (name, "paths are relative to " + root if root else "the files are on several drives, so paths are absolute"))
         fh.writelines(patch)
     manifest["finished"], manifest["root"], manifest["changed"] = True, root, changed
     manifest["after"] = {f["path"]: digest(f["path"]) for f in manifest["files"]}
@@ -162,6 +165,7 @@ def list_changes(map_dir):
 
 
 def main():
+    build.utf8_output()
     p = argparse.ArgumentParser(description="Backups, a patch and undo for /zooschem:set.")
     p.add_argument("action", choices=["begin", "add", "finish", "undo", "list"])
     p.add_argument("map_dir")

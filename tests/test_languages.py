@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -78,6 +79,17 @@ class Keys(unittest.TestCase):
     def test_build_and_hidden_folders_are_skipped(self):
         self.assertTrue(all(not part.startswith(".") and part not in L.SKIP_DIRS
                             for rel in self.files for part in rel.split("/")[:-1]))
+
+
+class Patterns(unittest.TestCase):
+    def test_patterns_match_case_as_written_on_every_system(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "src", "Generated"))
+            for rel in ("src/Latest.java", "src/LoanTest.java", "src/Generated/Api.java"):
+                open(os.path.join(d, *rel.split("/")), "w").close()
+            self.assertEqual(sorted(L.source_files(d, exclude=["**/*Test.*", "**/generated/**"])),
+                             ["src/Generated/Api.java", "src/Latest.java"])
+            self.assertEqual(L.source_files(d, include=["src/generated/**"]), [])
 
 
 if __name__ == "__main__":

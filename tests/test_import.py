@@ -10,7 +10,7 @@ DIAGRAMS = os.path.join(ROOT, "tests", "diagrams")
 
 
 def run(script, *args):
-    p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", script)] + list(args), capture_output=True, text=True)
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", script)] + list(args), capture_output=True, encoding="utf-8")
     return p.returncode, p.stdout + p.stderr
 
 
@@ -26,7 +26,7 @@ class Import(unittest.TestCase):
         run("import_diagram.py", shop, cls.map, "--force", "--parent", "orders")
         cls.nodes, cls.edges = {}, []
         for name in ("imported-shop.json", "imported-payments.json"):
-            with open(os.path.join(cls.map, name)) as f:
+            with open(os.path.join(cls.map, name), encoding="utf-8") as f:
                 data = json.load(f)
             cls.nodes.update({d["id"]: d for d in data["nodes"]})
             cls.edges += data["edges"]
