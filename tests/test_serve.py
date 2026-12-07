@@ -67,6 +67,15 @@ class Serve(unittest.TestCase):
         self.procs.append(p)
         return p, p.stdout.readline()
 
+    def test_a_map_saved_with_a_byte_order_mark_is_served(self):
+        path = os.path.join(self.map, "zooschem.json")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        with open(path, "w", encoding="utf-8-sig") as f:
+            f.write(text)
+        _, line = self.start()
+        self.assertTrue(line.startswith("Serving at " + URL), line)
+
     def test_a_free_port_is_seen_at_once(self):
         start = time.monotonic()
         self.assertEqual(serve.probe(PORT), ("free", None))

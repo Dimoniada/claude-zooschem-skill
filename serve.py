@@ -228,7 +228,7 @@ def main():
 
     map_dir = os.path.abspath(build.map_dir_of(parser, opts.map_dir))
     edits = os.path.join(map_dir, "edits.json")
-    with open(os.path.join(map_dir, "zooschem.json"), encoding="utf-8") as f:
+    with open(os.path.join(map_dir, "zooschem.json"), encoding="utf-8-sig") as f:
         title = json.load(f).get("title") or os.path.basename(map_dir)
     _, _, summary = build.render(map_dir)
     server, port, replaced = None, opts.port, False

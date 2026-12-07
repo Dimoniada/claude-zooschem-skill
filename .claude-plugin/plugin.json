@@ -1,6 +1,6 @@
 {
   "name": "zooschem",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Zoomable maps of a codebase. /zooschem:get makes or updates one from the code, docs and diagrams and serves it; /zooschem:set makes the code match its edits; /zooschem:list and /zooschem:stop list and stop the running map servers.",
   "author": {
     "name": "Dimoniada"

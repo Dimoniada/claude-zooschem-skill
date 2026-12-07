@@ -16,7 +16,7 @@ class Map:
 
     def __init__(self, map_dir):
         self.dir = map_dir
-        with open(os.path.join(map_dir, "zooschem.json"), encoding="utf-8") as f:
+        with open(os.path.join(map_dir, "zooschem.json"), encoding="utf-8-sig") as f:
             self.config = json.load(f)
         self.files = build.model_files(self.config)
         if not self.files:
@@ -26,7 +26,7 @@ class Map:
             path = os.path.join(map_dir, name)
             self.data[name] = {"nodes": [], "edges": []}
             if os.path.exists(path):
-                with open(path, encoding="utf-8") as f:
+                with open(path, encoding="utf-8-sig") as f:
                     self.data[name] = json.load(f)
         self.by_id, self.file_of = {}, {}
         for name, data in self.data.items():
@@ -37,7 +37,7 @@ class Map:
         self.edits_path = os.path.join(map_dir, "edits.json")
         self.edits = {}
         if os.path.exists(self.edits_path):
-            with open(self.edits_path, encoding="utf-8") as f:
+            with open(self.edits_path, encoding="utf-8-sig") as f:
                 self.edits = json.load(f) or {}
         for part in ("nodes", "edges", "removed", "props", "seq", "text", "changes", "answers", "notes"):
             self.edits.setdefault(part, {})

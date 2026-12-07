@@ -32,7 +32,7 @@ def options():
     o = p.parse_args()
     config_path = os.path.join(o.target, "zooschem.json")
     if os.path.exists(config_path):
-        with open(config_path, encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8-sig") as f:
             config = json.load(f)
         source, docs = config.get("source") or {}, config.get("docs") or {}
         if not source.get("root"):

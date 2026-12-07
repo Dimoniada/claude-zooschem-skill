@@ -137,7 +137,7 @@ def load_edits(map_dir):
     path = os.path.join(map_dir, "edits.json")
     if not os.path.exists(path):
         return path, None
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         return path, json.load(f)
 
 
@@ -214,7 +214,7 @@ def main():
     p.add_argument("--clear", nargs="+", default=[], metavar="ID", help="remove the answers to these boxes from edits.json")
     o = p.parse_args()
     o.map_dir = build.map_dir_of(p, o.map_dir)
-    with open(os.path.join(o.map_dir, "zooschem.json"), encoding="utf-8") as f:
+    with open(os.path.join(o.map_dir, "zooschem.json"), encoding="utf-8-sig") as f:
         config = json.load(f)
     files = build.model_files(config)
     if not files:
