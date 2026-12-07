@@ -54,7 +54,7 @@ EDITS = {
 
 
 def script(name, *args):
-    p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", name)] + list(args), capture_output=True, text=True)
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", name)] + list(args), capture_output=True, encoding="utf-8")
     return p.returncode, p.stdout + p.stderr
 
 
@@ -74,11 +74,11 @@ class Set(unittest.TestCase):
         self.tmp.cleanup()
 
     def write(self, path, text):
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write(text)
 
     def read(self, path):
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return f.read()
 
     def model(self):

@@ -35,12 +35,12 @@ EDGES = [
 
 
 def write_map(folder, nodes, edges, edits=None):
-    with open(os.path.join(folder, "zooschem.json"), "w") as f:
+    with open(os.path.join(folder, "zooschem.json"), "w", encoding="utf-8") as f:
         json.dump({"id": "t", "model": "model.json"}, f)
-    with open(os.path.join(folder, "model.json"), "w") as f:
+    with open(os.path.join(folder, "model.json"), "w", encoding="utf-8") as f:
         json.dump({"nodes": nodes, "edges": edges}, f)
     if edits is not None:
-        with open(os.path.join(folder, "edits.json"), "w") as f:
+        with open(os.path.join(folder, "edits.json"), "w", encoding="utf-8") as f:
             json.dump(edits, f)
 
 
@@ -90,7 +90,7 @@ class LoadModel(unittest.TestCase):
 class CheckModel(unittest.TestCase):
     def run_check(self, folder, *args):
         p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "check_model.py"), folder] + list(args),
-                           capture_output=True, text=True)
+                           capture_output=True, encoding="utf-8")
         return p.returncode, p.stdout
 
     def test_clean_map_passes(self):
@@ -119,10 +119,47 @@ class CheckModel(unittest.TestCase):
             self.assertIn("A: It serves books", out)
             self.assertIn("no question now", out)
             self.run_check(d, "--clear", "user")
-            with open(os.path.join(d, "edits.json")) as f:
+            with open(os.path.join(d, "edits.json"), encoding="utf-8") as f:
                 edits = json.load(f)
             self.assertEqual(edits["answers"], {"api": "It serves books"})
             self.assertEqual(edits["boxes"], {"s": {"api": {"x": 1}}})
+
+    def test_text_beyond_the_console_code_page_prints(self):
+        nodes = [dict(n, ask={"q": "Карта → 地図?", "guess": "✓"}) if n["id"] == "api" else n for n in NODES]
+        with tempfile.TemporaryDirectory() as d:
+            write_map(d, nodes, EDGES, {"answers": {"api": "Да → はい"}})
+            code, out = self.run_check(d)
+            self.assertEqual(code, 0, out)
+            self.assertIn("Q: Карта → 地図?", out)
+            self.assertIn("A: Да → はい", out)
+
+
+class Links(unittest.TestCase):
+    def test_root_is_absolute_with_forward_slashes(self):
+        if os.name == "nt":
+            self.assertEqual(build.url_root("C:\\Users\\A B\\#1"), "/C:/Users/A%20B/%231")
+        else:
+            self.assertEqual(build.url_root("/home/a b/#1"), "/home/a%20b/%231")
+        here = build.url_root("relative")
+        self.assertTrue(here.startswith("/") and here.endswith("/relative") and "\\" not in here, here)
+
+    def test_editor_and_file_links(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "src"))
+            with open(os.path.join(d, "src", "app.py"), "w", encoding="utf-8") as f:
+                f.write("def main():\n    pass\n")
+            os.makedirs(os.path.join(d, "map"))
+            write_map(os.path.join(d, "map"), NODES, EDGES)
+            config = {"id": "t", "model": "model.json",
+                      "source": {"root": "../src", "url": "vscode://file{root}/{path}:{line}"},
+                      "docs": {"root": "..", "url": "file://{root}/{path}"}}
+            with open(os.path.join(d, "map", "zooschem.json"), "w", encoding="utf-8") as f:
+                json.dump(config, f)
+            page = build.render(os.path.join(d, "map"))[1]
+            src, top = build.url_root(os.path.join(d, "src")), build.url_root(d)
+            self.assertIn('"url":"vscode://file%s/{path}:{line}"' % src, page)
+            self.assertIn('"url":"file://%s/{path}"' % top, page)
+            self.assertRegex(src, r"^/([A-Za-z]:/)?")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ argument-hint: "[map folder]"
 
 Lists the map servers that `serve.py` runs on this machine: their address, the map's title and its folder.
 
-`ZS` is the plugin root, two folders above this skill's base directory (`<base>/../..`); resolve it to an absolute path once.
+`ZS` is the plugin root, two folders above this skill's base directory (`<base>/../..`); resolve it to an absolute path once. On Windows, if `python3` isn't found or opens the Microsoft Store, run the command with `python` (or `py -3`).
 
 Read the arguments: $ARGUMENTS
 

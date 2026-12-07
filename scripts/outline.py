@@ -7,6 +7,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+import build  # noqa: E402
 import languages  # noqa: E402
 
 BUILD_FILES = {"package.json", "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
@@ -187,7 +188,8 @@ def overview(o, files, decls):
 
 
 def detail(o, files, decls):
-    prefix = o.folder.strip("/") + "/" if o.folder.strip("/") not in ("", ".") else ""
+    folder = o.folder.replace(os.sep, "/").strip("/")
+    prefix = folder + "/" if folder not in ("", ".") else ""
     chosen = [r for r in files if r.startswith(prefix)]
     if not chosen:
         sys.exit("outline: no source files under " + o.folder)
@@ -210,6 +212,7 @@ def detail(o, files, decls):
 
 
 def main():
+    build.utf8_output()
     o = options()
     if not os.path.isdir(o.root):
         sys.exit("outline: no folder " + o.root)

@@ -97,7 +97,7 @@ def add(map_dir, paths):
 def text_of(path):
     if not path or not os.path.exists(path):
         return []
-    with open(path, encoding="utf-8", errors="replace") as f:
+    with open(path, encoding="utf-8", errors="replace", newline="") as f:
         return f.read().splitlines(keepends=True)
 
 
@@ -126,7 +126,7 @@ def finish(map_dir):
             changed.append(rel)
             patch += [line if line.endswith("\n") else line + "\n\\ No newline at end of file\n" for line in diff]
     path = os.path.abspath(os.path.join(folder(map_dir), name, "change.patch"))
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="") as fh:
         fh.write("# ZooSchem change %s; paths are relative to %s\n" % (name, root))
         fh.writelines(patch)
     manifest["finished"], manifest["root"], manifest["changed"] = True, root, changed
@@ -162,6 +162,7 @@ def list_changes(map_dir):
 
 
 def main():
+    build.utf8_output()
     p = argparse.ArgumentParser(description="Backups, a patch and undo for /zooschem:set.")
     p.add_argument("action", choices=["begin", "add", "finish", "undo", "list"])
     p.add_argument("map_dir")

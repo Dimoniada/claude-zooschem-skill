@@ -8,7 +8,7 @@ argument-hint: "[code folder…] [--docs <documents folder>…] [--out <map fold
 
 Makes a ZooSchem map from a codebase and its documents, or brings an existing map up to date. A map is a folder holding `zooschem.json` and `model.json`. ZooSchem builds it into one offline HTML page that opens level by level as you zoom in.
 
-**Tools.** `ZS` is the plugin root, two folders above this skill's base directory (`<base>/../..`); resolve it to an absolute path once. Every tool is standard-library Python 3.9+:
+**Tools.** `ZS` is the plugin root, two folders above this skill's base directory (`<base>/../..`); resolve it to an absolute path once. Every tool is standard-library Python 3.9+ and runs on macOS, Linux and Windows. On Windows, if `python3` isn't found or opens the Microsoft Store, run the same commands with `python` (or `py -3`):
 
 | Command | What it does |
 |---|---|
@@ -54,7 +54,7 @@ Read the arguments: $ARGUMENTS
    }
    ```
    - `id`: lowercase letters, digits and dashes.
-   - `url` (code links): `idea://open?file={root}/{path}&line={line}` if the project has `.idea/`; `vscode://file{root}/{path}:{line}` if it has `.vscode/`; otherwise, with a GitHub remote, `https://github.com/<owner>/<repo>/blob/<branch>/<root's path in the repo>/{path}#L{line}`. Otherwise leave it out, and cards show the file and line unlinked.
+   - `url` (code links): `idea://open?file={root}/{path}&line={line}` if the project has `.idea/` and you are on macOS (IntelliJ registers `idea://` only there); `vscode://file{root}/{path}:{line}` if it has `.vscode/`; otherwise, with a GitHub remote, `https://github.com/<owner>/<repo>/blob/<branch>/<root's path in the repo>/{path}#L{line}`. Otherwise leave it out, and cards show the file and line unlinked.
    - Several code folders: `source.root` is their closest common folder, and `source.include` lists one pattern per code folder, relative to that root (`["billing/src/**", "web/src/**"]`). One code folder is the root itself, with no `include`.
    - Several documents folders: `docs.root` is their closest common folder, so each `doc` path is relative to it (`billing/docs/adr-3.md`). The inventory then lists every document under that folder.
    - Leave tests out unless the user asks for them: they double the map and say little about the design. Leave out `docs` when there are no documents beyond a README at the code root (outline reads that one anyway, but `doc` needs `docs.root`: point it at the code root then).

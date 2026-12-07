@@ -589,6 +589,7 @@ PARSERS = {"c4": c4, "class": classes, "flow": None, "state": states, "seq": seq
 
 
 def main():
+    build.utf8_output()
     p = argparse.ArgumentParser(description="Import Mermaid and PlantUML diagrams into a ZooSchem map.")
     p.add_argument("diagram", help="a .mmd, .puml or .md file")
     p.add_argument("map_dir", help="the map folder (made if missing)")

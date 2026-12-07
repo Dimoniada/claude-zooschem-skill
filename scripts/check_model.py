@@ -207,6 +207,7 @@ def edits_report(map_dir):
 
 
 def main():
+    build.utf8_output()
     p = argparse.ArgumentParser(description="Check a ZooSchem map's model.")
     build.add_map_argument(p)
     p.add_argument("--coverage", action="store_true", help="list every code file no box links to")

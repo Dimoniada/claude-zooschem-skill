@@ -270,9 +270,9 @@ def source_files(root, include=None, exclude=None):
             rel = os.path.relpath(os.path.join(folder, f), root).replace(os.sep, "/")
             if not language_of(f):
                 continue
-            if include and not any(fnmatch.fnmatch(rel, p) for p in include):
+            if include and not any(fnmatch.fnmatchcase(rel, p) for p in include):
                 continue
-            if exclude and any(fnmatch.fnmatch(rel, p) for p in exclude):
+            if exclude and any(fnmatch.fnmatchcase(rel, p) for p in exclude):
                 continue
             out.append(rel)
     return out

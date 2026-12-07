@@ -190,6 +190,7 @@ def describe(c):
 
 
 def main():
+    build.utf8_output()
     p = argparse.ArgumentParser(description="List the changes for code made in a ZooSchem map.")
     p.add_argument("map_dir")
     o = p.parse_args()
