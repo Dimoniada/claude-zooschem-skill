@@ -610,8 +610,8 @@ def main():
             sys.exit("import: this map's model is a script (%s); import adds JSON model files" % ", ".join(config["scripts"]))
     else:
         folder = os.path.dirname(os.path.abspath(o.diagram))
-        near = os.path.relpath(folder, os.path.abspath(o.map_dir))
-        folder = near if near.count("..") <= 2 else folder
+        near = build.relative(folder, os.path.abspath(o.map_dir))
+        folder = near if near is not None and near.count("..") <= 2 else folder
         config = {"id": slug(os.path.basename(os.path.abspath(o.map_dir))), "title": stem, "model": [],
                   "docs": {"root": folder.replace(os.sep, "/"), "url": "file://{root}/{path}"}}
     listed = build.model_files(config)
@@ -622,7 +622,7 @@ def main():
 
     docs = config.get("docs") or {}
     docs_root = os.path.normpath(os.path.join(o.map_dir, docs["root"])) if docs.get("root") else None
-    rel = os.path.relpath(os.path.abspath(o.diagram), docs_root).replace(os.sep, "/") if docs_root else ".."
+    rel = (build.relative(os.path.abspath(o.diagram), docs_root) or "..").replace(os.sep, "/") if docs_root else ".."
     where = {"at": ""}
 
     def source(line):

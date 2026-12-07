@@ -24,6 +24,14 @@ def utf8_output():
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
 
 
+def relative(path, start):
+    """path relative to start, or None when they're on different Windows drives, where no relative path exists."""
+    try:
+        return os.path.relpath(path, start)
+    except ValueError:
+        return None
+
+
 def url_root(path):
     """A folder as {root} in a link: absolute, with forward slashes and percent-encoded, and on Windows with a slash
     before the drive (/C:/…), as file:// and vscode://file links need."""

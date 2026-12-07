@@ -135,6 +135,11 @@ class CheckModel(unittest.TestCase):
 
 
 class Links(unittest.TestCase):
+    def test_no_relative_path_across_drives(self):
+        self.assertEqual(build.relative(os.path.join("a", "b"), "a"), "b")
+        if os.name == "nt":
+            self.assertIsNone(build.relative("D:\\docs\\a.md", "C:\\map"))
+
     def test_root_is_absolute_with_forward_slashes(self):
         if os.name == "nt":
             self.assertEqual(build.url_root("C:\\Users\\A B\\#1"), "/C:/Users/A%20B/%231")
